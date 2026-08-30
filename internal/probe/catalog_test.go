@@ -69,6 +69,9 @@ func TestCatalogContainsApprovedProbes(t *testing.T) {
 		if seen[item.ID] {
 			t.Fatalf("duplicate probe ID %q", item.ID)
 		}
+		if len(item.Groups) != 1 {
+			t.Errorf("probe %q has %d groups, want exactly one", item.ID, len(item.Groups))
+		}
 		seen[item.ID] = true
 	}
 	for _, id := range want {

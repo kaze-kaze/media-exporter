@@ -47,7 +47,7 @@ func TestReadyAndMetrics(t *testing.T) {
 		Duration:    time.Second,
 		Geo:         []runner.GeoStatus{{IPVersion: "4", Available: true, Country: "US", Group: "north-america", Source: "test"}},
 		Results: []probe.Result{{
-			Service: "netflix", Name: "Netflix", IPVersion: "4", State: probe.StateUnlocked, Region: "us", Duration: 250 * time.Millisecond, Timestamp: now,
+			Service: "netflix", Name: "Netflix", ProbeGroup: "global", IPVersion: "4", State: probe.StateUnlocked, Region: "us", Duration: 250 * time.Millisecond, Timestamp: now,
 		}},
 	}}
 	cfg := config.Default()
@@ -57,18 +57,28 @@ func TestReadyAndMetrics(t *testing.T) {
 	}
 
 	for _, tt := range []struct {
-		path string
-		want string
+		path  string
+		wants []string
 	}{
-		{path: "/-/ready", want: "ready\n"},
-		{path: "/metrics", want: `media_exporter_probe_result{service="netflix",name="Netflix",ip_version="4",state="unlocked",region="us"} 1`},
+		{path: "/-/ready", wants: []string{"ready\n"}},
+		{path: "/metrics", wants: []string{
+			`media_exporter_probe_result{service="netflix",name="Netflix",probe_group="global",ip_version="4",state="unlocked",region="us"} 1`,
+			`media_exporter_probe_success{service="netflix",name="Netflix",probe_group="global",ip_version="4"} 1`,
+			`media_exporter_probe_duration_seconds{service="netflix",name="Netflix",probe_group="global",ip_version="4"} 0.25`,
+			`media_exporter_probe_timestamp_seconds{service="netflix",name="Netflix",probe_group="global",ip_version="4"} 1700000000`,
+		}},
 	} {
 		req := httptest.NewRequest(http.MethodGet, "http://example"+tt.path, nil)
 		req.RemoteAddr = "127.0.0.1:1234"
 		res := httptest.NewRecorder()
 		srv.Handler.ServeHTTP(res, req)
-		if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), tt.want) {
+		if res.Code != http.StatusOK {
 			t.Fatalf("%s: status=%d body=%q", tt.path, res.Code, res.Body.String())
+		}
+		for _, want := range tt.wants {
+			if !strings.Contains(res.Body.String(), want) {
+				t.Fatalf("%s: body=%q, want substring %q", tt.path, res.Body.String(), want)
+			}
 		}
 	}
 }

@@ -215,13 +215,14 @@ func availableFamilies(statuses []GeoStatus) []string {
 
 func canceledResult(item probe.Probe, ipVersion string, err error) probe.Result {
 	return probe.Result{
-		Service:   item.ID,
-		Name:      item.Name,
-		IPVersion: ipVersion,
-		State:     probe.StateNetworkError,
-		ErrorKind: probe.ErrorNetwork,
-		Error:     fmt.Sprint(err),
-		Timestamp: time.Now(),
+		Service:    item.ID,
+		Name:       item.Name,
+		ProbeGroup: item.Group(),
+		IPVersion:  ipVersion,
+		State:      probe.StateNetworkError,
+		ErrorKind:  probe.ErrorNetwork,
+		Error:      fmt.Sprint(err),
+		Timestamp:  time.Now(),
 	}
 }
 

@@ -34,11 +34,14 @@ func TestExecuteDropsUnexpectedRegion(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			result := Execute(context.Background(), Probe{
-				ID: "test", Name: "Test", IPv4: true,
+				ID: "test", Name: "Test", Groups: []string{"global"}, IPv4: true,
 				Check: func(context.Context, *Client) Outcome {
 					return Outcome{State: StateBlocked, Region: tt.region}
 				},
 			}, "4", time.Second)
+			if result.ProbeGroup != "global" {
+				t.Fatalf("probe group = %q, want global", result.ProbeGroup)
+			}
 			if result.Region != tt.want {
 				t.Fatalf("region = %q, want %q", result.Region, tt.want)
 			}

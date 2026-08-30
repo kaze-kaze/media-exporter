@@ -55,6 +55,13 @@ func TestSnapshotReturnsCopy(t *testing.T) {
 	}
 }
 
+func TestCanceledResultPreservesProbeGroup(t *testing.T) {
+	result := canceledResult(probe.Probe{ID: "test", Name: "Test", Groups: []string{"europe"}}, "4", context.Canceled)
+	if result.ProbeGroup != "europe" {
+		t.Fatalf("probe group = %q, want europe", result.ProbeGroup)
+	}
+}
+
 func unlocked(context.Context, *probe.Client) probe.Outcome {
 	return probe.Outcome{State: probe.StateUnlocked}
 }

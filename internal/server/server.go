@@ -100,7 +100,10 @@ func writeMetrics(w http.ResponseWriter, source Source, build BuildInfo) {
 	writeHelp(w, "media_exporter_probe_duration_seconds", "Duration of the service probe.", "gauge")
 	writeHelp(w, "media_exporter_probe_timestamp_seconds", "Unix timestamp when the service probe started.", "gauge")
 	for _, result := range snapshot.Results {
-		common := "service=" + quoteLabel(result.Service) + ",name=" + quoteLabel(result.Name) + ",ip_version=" + quoteLabel(result.IPVersion)
+		common := "service=" + quoteLabel(result.Service) +
+			",name=" + quoteLabel(result.Name) +
+			",probe_group=" + quoteLabel(result.ProbeGroup) +
+			",ip_version=" + quoteLabel(result.IPVersion)
 		fmt.Fprintf(w, "media_exporter_probe_result{%s,state=%s,region=%s} 1\n", common, quoteLabel(string(result.State)), quoteLabel(result.Region))
 		fmt.Fprintf(w, "media_exporter_probe_success{%s} %s\n", common, formatFloat(boolFloat(result.ProbeSucceeded())))
 		fmt.Fprintf(w, "media_exporter_probe_duration_seconds{%s} %s\n", common, formatFloat(result.Duration.Seconds()))

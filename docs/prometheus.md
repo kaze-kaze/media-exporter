@@ -169,12 +169,14 @@ All metrics are gauges.
 | `media_exporter_last_probe_duration_seconds` | — | Duration of the last completed cycle |
 | `media_exporter_ip_available` | `ip_version` | Whether the IP family has direct outbound connectivity |
 | `media_exporter_ip_info` | `ip_version`, `country`, `region_group`, `source` | Detected outbound location metadata |
-| `media_exporter_probe_result` | `service`, `name`, `ip_version`, `state`, `region` | Current provider result; the active state series has value `1` |
-| `media_exporter_probe_success` | `service`, `name`, `ip_version` | Whether the provider returned a definitive result |
-| `media_exporter_probe_duration_seconds` | `service`, `name`, `ip_version` | Duration of the provider probe |
-| `media_exporter_probe_timestamp_seconds` | `service`, `name`, `ip_version` | Unix timestamp when the provider probe started |
+| `media_exporter_probe_result` | `service`, `name`, `probe_group`, `ip_version`, `state`, `region` | Current provider result; the active state series has value `1` |
+| `media_exporter_probe_success` | `service`, `name`, `probe_group`, `ip_version` | Whether the provider returned a definitive result |
+| `media_exporter_probe_duration_seconds` | `service`, `name`, `probe_group`, `ip_version` | Duration of the provider probe |
+| `media_exporter_probe_timestamp_seconds` | `service`, `name`, `probe_group`, `ip_version` | Unix timestamp when the provider probe started |
 
 `media_exporter_probe_success` describes probe quality, not service availability. A definitive `blocked`, `banned`, or `rate_limited` response still has a success value of `1`. Use `media_exporter_probe_result` when deciding whether a service is available.
+
+`probe_group` is the provider catalog group, such as `global`, `europe`, or `ai`. It is distinct from the `region_group` label on `media_exporter_ip_info`, which describes the detected outbound location.
 
 ## Useful Queries
 

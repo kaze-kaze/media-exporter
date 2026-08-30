@@ -46,16 +46,17 @@ type Outcome struct {
 }
 
 type Result struct {
-	Service   string
-	Name      string
-	IPVersion string
-	State     State
-	Region    string
-	Info      string
-	ErrorKind ErrorKind
-	Error     string
-	Duration  time.Duration
-	Timestamp time.Time
+	Service    string
+	Name       string
+	ProbeGroup string
+	IPVersion  string
+	State      State
+	Region     string
+	Info       string
+	ErrorKind  ErrorKind
+	Error      string
+	Duration   time.Duration
+	Timestamp  time.Time
 }
 
 type Probe struct {
@@ -71,13 +72,23 @@ func (p Probe) Supports(ipVersion string) bool {
 	return (ipVersion == "4" && p.IPv4) || (ipVersion == "6" && p.IPv6)
 }
 
+// Group returns the catalog group exported as the probe_group metric label.
+// Built-in catalog probes are required to belong to exactly one group.
+func (p Probe) Group() string {
+	if len(p.Groups) == 0 {
+		return ""
+	}
+	return p.Groups[0]
+}
+
 func Execute(ctx context.Context, p Probe, ipVersion string, timeout time.Duration) Result {
 	started := time.Now()
 	result := Result{
-		Service:   p.ID,
-		Name:      p.Name,
-		IPVersion: ipVersion,
-		Timestamp: started,
+		Service:    p.ID,
+		Name:       p.Name,
+		ProbeGroup: p.Group(),
+		IPVersion:  ipVersion,
+		Timestamp:  started,
 	}
 	if !p.Supports(ipVersion) {
 		result.State = StateUnsupported

@@ -169,12 +169,14 @@ time() - media_exporter_last_probe_timestamp_seconds{job="media-exporter"}
 | `media_exporter_last_probe_duration_seconds` | — | 上一轮完整监测的耗时 |
 | `media_exporter_ip_available` | `ip_version` | 当前 IP 协议是否具有直接出口连接 |
 | `media_exporter_ip_info` | `ip_version`、`country`、`region_group`、`source` | 检测到的出口位置元数据 |
-| `media_exporter_probe_result` | `service`、`name`、`ip_version`、`state`、`region` | 当前服务商检测结果；生效状态对应的序列值为 `1` |
-| `media_exporter_probe_success` | `service`、`name`、`ip_version` | 服务商是否返回了可明确判断的结果 |
-| `media_exporter_probe_duration_seconds` | `service`、`name`、`ip_version` | 单项服务商检测耗时 |
-| `media_exporter_probe_timestamp_seconds` | `service`、`name`、`ip_version` | 单项检测开始时的 Unix 时间戳 |
+| `media_exporter_probe_result` | `service`、`name`、`probe_group`、`ip_version`、`state`、`region` | 当前服务商检测结果；生效状态对应的序列值为 `1` |
+| `media_exporter_probe_success` | `service`、`name`、`probe_group`、`ip_version` | 服务商是否返回了可明确判断的结果 |
+| `media_exporter_probe_duration_seconds` | `service`、`name`、`probe_group`、`ip_version` | 单项服务商检测耗时 |
+| `media_exporter_probe_timestamp_seconds` | `service`、`name`、`probe_group`、`ip_version` | 单项检测开始时的 Unix 时间戳 |
 
 `media_exporter_probe_success` 表示“探针是否获得明确结果”，并不表示服务是否可用。`blocked`、`banned` 或 `rate_limited` 都属于可明确识别的响应，因此对应的 success 仍为 `1`。判断服务可用性时应查询 `media_exporter_probe_result`。
+
+`probe_group` 表示服务商目录分组，例如 `global`、`europe` 或 `ai`。它不同于 `media_exporter_ip_info` 上的 `region_group`；后者表示检测到的出口地区。
 
 ## 常用查询
 
