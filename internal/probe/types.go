@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -92,7 +93,7 @@ func Execute(ctx context.Context, p Probe, ipVersion string, timeout time.Durati
 	outcome := p.Check(checkCtx, client)
 	result.Duration = time.Since(started)
 	result.State = outcome.State
-	result.Region = strings.ToLower(strings.TrimSpace(outcome.Region))
+	result.Region = sanitizeRegion(outcome.Region)
 	result.Info = sanitizeInfo(outcome.Info)
 	result.ErrorKind = outcome.ErrorKind
 	if outcome.Err != nil {
@@ -142,6 +143,20 @@ func (r Result) ProbeSucceeded() bool {
 	default:
 		return false
 	}
+}
+
+// regionPattern matches every region label the probe catalog produces: a
+// two-letter country code, "sea", "tor", or "t1". Regions taken from provider
+// responses are dropped unless they match, because they reach /metrics as a
+// Prometheus label value.
+var regionPattern = regexp.MustCompile(`^[a-z0-9-]{1,16}$`)
+
+func sanitizeRegion(value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if !regionPattern.MatchString(value) {
+		return ""
+	}
+	return value
 }
 
 func sanitizeInfo(value string) string {
