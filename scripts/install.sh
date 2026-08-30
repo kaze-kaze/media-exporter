@@ -338,6 +338,43 @@ valid_install_dir() {
     [[ "${path}" =~ ^/[A-Za-z0-9._/-]+$ && "${path}" != "/" && "/${path#/}/" != *"/../"* ]]
 }
 
+# Rejects the address typos that would otherwise only surface as a failed
+# service start. --check-config remains the authoritative validation.
+valid_listen_host() {
+    local value="$1" octet group remainder
+    local group_count=0
+    local -a octets groups
+    if [[ "${value}" == *:* ]]; then
+        [[ "${value}" =~ ^[0-9A-Fa-f:]+$ ]] || return 1
+        [[ "${value}" != *:::* ]] || return 1
+        if [[ "${value}" == *::* ]]; then
+            remainder="${value#*::}"
+            [[ "${remainder}" != *::* ]] || return 1
+        else
+            [[ "${value}" != :* && "${value}" != *: ]] || return 1
+        fi
+        IFS=':' read -r -a groups <<< "${value}"
+        for group in "${groups[@]}"; do
+            [[ -z "${group}" ]] && continue
+            (( ${#group} <= 4 )) || return 1
+            (( group_count += 1 ))
+        done
+        if [[ "${value}" == *::* ]]; then
+            (( group_count < 8 )) || return 1
+        else
+            (( group_count == 8 )) || return 1
+        fi
+        return 0
+    fi
+    [[ "${value}" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]] || return 1
+    IFS='.' read -r -a octets <<< "${value}"
+    for octet in "${octets[@]}"; do
+        [[ "${octet}" == "0" || "${octet}" != 0* ]] || return 1
+        (( 10#${octet} <= 255 )) || return 1
+    done
+    return 0
+}
+
 safe_purge_dir() {
     local path="$1"
     valid_install_dir "${path}" || return 1
@@ -523,27 +560,22 @@ prepare_payload() {
     "${BINARY_SOURCE}" --version >/dev/null || die "the downloaded binary cannot run on this system" "下载的程序无法在当前系统运行"
 }
 
-configure_upgrade_health() {
-    local listen port
-    listen="$(read_config_string listen)"
-    HEALTH_BASE_URL=""
+# Prints a locally reachable base URL for the health endpoints, or nothing.
+# Wildcard and loopback binds are reachable over the loopback address, which the
+# allowlist always contains. A specific bind address prints nothing: the probe
+# would originate from that same address and the allowlist may reject it.
+health_base_for_listen() {
+    local listen="$1"
     case "${listen}" in
-        :*)
-            port="${listen#:}"
-            HEALTH_BASE_URL="http://127.0.0.1:${port}"
-            ;;
-        0.0.0.0:*)
-            port="${listen#0.0.0.0:}"
-            HEALTH_BASE_URL="http://127.0.0.1:${port}"
-            ;;
-        "[::]:"*)
-            port="${listen#"[::]:"}"
-            HEALTH_BASE_URL="http://[::1]:${port}"
-            ;;
-        127.0.0.1:*|localhost:*|"[::1]:"*)
-            HEALTH_BASE_URL="http://${listen}"
-            ;;
+        :*) printf 'http://127.0.0.1:%s' "${listen#:}" ;;
+        0.0.0.0:*) printf 'http://127.0.0.1:%s' "${listen#0.0.0.0:}" ;;
+        "[::]:"*) printf 'http://[::1]:%s' "${listen#"[::]:"}" ;;
+        127.*|localhost:*|"[::1]:"*) printf 'http://%s' "${listen}" ;;
     esac
+}
+
+configure_upgrade_health() {
+    HEALTH_BASE_URL="$(health_base_for_listen "$(read_config_string listen)")"
 }
 
 service_is_active() {
@@ -803,6 +835,20 @@ while true; do
 done
 
 while true; do
+    ask "Listening address (default 0.0.0.0 for every IPv4 interface; enter 127.0.0.1 to bind this host only): " \
+        "监听地址（默认 0.0.0.0 表示监听所有 IPv4 网卡；输入 127.0.0.1 表示仅监听本机）："
+    LISTEN_HOST="$(trim "${ANSWER}")"
+    LISTEN_HOST="${LISTEN_HOST:-0.0.0.0}"
+    LISTEN_HOST="${LISTEN_HOST#[}"
+    LISTEN_HOST="${LISTEN_HOST%]}"
+    if valid_listen_host "${LISTEN_HOST}"; then
+        break
+    fi
+    say "Enter an IPv4 or IPv6 address, for example 0.0.0.0, 127.0.0.1, :: or ::1." \
+        "请输入 IPv4 或 IPv6 地址，例如 0.0.0.0、127.0.0.1、:: 或 ::1。"
+done
+
+while true; do
     ask "Listening port, 1024-65535 (default 9111): " "运行端口，范围 1024-65535（默认 9111）："
     PORT="${ANSWER:-9111}"
     if [[ "${PORT}" =~ ^[0-9]+$ ]] && (( PORT >= 1024 && PORT <= 65535 )); then
@@ -816,6 +862,14 @@ while true; do
         "IP 白名单（支持 IPv4、IPv6、CIDR，逗号分隔；默认仅本机；输入 all 允许全部）："
     allowlist_input="$(trim "${ANSWER}")"
     if [[ -z "${allowlist_input}" ]]; then
+        case "${LISTEN_HOST}" in
+            0.0.0.0|::|127.*|::1) ;;
+            *)
+                say "The loopback-only default cannot reach this specific listen address. Enter the Prometheus source IP or CIDR." \
+                    "默认的仅回环白名单无法访问这个具体监听地址，请输入 Prometheus 的来源 IP 或 CIDR。"
+                continue
+                ;;
+        esac
         ALLOWLIST=("127.0.0.1/32" "::1/128")
         ALLOW_ALL="false"
         break
@@ -868,6 +922,13 @@ done
 
 prepare_payload
 
+if [[ "${LISTEN_HOST}" == *:* ]]; then
+    LISTEN="[${LISTEN_HOST}]:${PORT}"
+else
+    LISTEN="${LISTEN_HOST}:${PORT}"
+fi
+HEALTH_BASE_URL="$(health_base_for_listen "${LISTEN}")"
+
 allowlist_json=""
 for entry in "${ALLOWLIST[@]}"; do
     [[ -n "${allowlist_json}" ]] && allowlist_json+=", "
@@ -877,7 +938,7 @@ config_temp="${TEMP_DIR}/config.json"
 {
     printf '{\n'
     printf '  "language": "%s",\n' "${UI_LANG}"
-    printf '  "listen": ":%s",\n' "${PORT}"
+    printf '  "listen": "%s",\n' "${LISTEN}"
     printf '  "interval_minutes": %s,\n' "${INTERVAL_MINUTES}"
     printf '  "selection": "%s",\n' "${SELECTION}"
     if [[ -n "${DETECTED_COUNTRY}" ]]; then
@@ -937,23 +998,14 @@ else
     fi
 fi
 
-healthy="false"
-for _ in {1..30}; do
-    if local_health "/-/healthy"; then
-        healthy="true"
-        break
-    fi
-    sleep 1
-done
-
-if [[ "${healthy}" != "true" ]]; then
+if ! wait_for_installed_service; then
     say "The service did not pass its health check. Details follow:" "服务未通过健康检查，具体原因如下："
     show_failure_details
     exit 1
 fi
 
 ready="false"
-if local_health "/-/ready" 2>/dev/null; then
+if [[ -n "${HEALTH_BASE_URL}" ]] && local_health "/-/ready" 2>/dev/null; then
     ready="true"
 fi
 allowlist_summary="$(IFS=', '; printf '%s' "${ALLOWLIST[*]}")"
@@ -962,16 +1014,26 @@ version_summary="$("${INSTALL_DIR}/media-exporter" --version)"
 say "Installation completed successfully." "安装成功。"
 say "Version: ${version_summary}" "版本：${version_summary}"
 say "Service manager: ${SERVICE_MANAGER} (enabled at boot)" "服务管理器：${SERVICE_MANAGER}（已设置开机自启）"
-say "Metrics: http://127.0.0.1:${PORT}/metrics" "指标地址：http://127.0.0.1:${PORT}/metrics"
+say "Listen address: ${LISTEN}" "监听地址：${LISTEN}"
+say "Metrics: ${HEALTH_BASE_URL:-http://${LISTEN}}/metrics" "指标地址：${HEALTH_BASE_URL:-http://${LISTEN}}/metrics"
 say "Configuration: ${INSTALL_DIR}/config.json" "配置文件：${INSTALL_DIR}/config.json"
 say "Monitoring scope: ${SELECTION}" "监测范围：${SELECTION}"
 say "Interval: ${INTERVAL_MINUTES} minutes" "监测频率：${INTERVAL_MINUTES} 分钟"
 say "IP allowlist: ${allowlist_summary}" "IP 白名单：${allowlist_summary}"
 if [[ "${ready}" == "true" ]]; then
     say "The first monitoring cycle is complete." "首轮监测已完成。"
-else
+elif [[ -n "${HEALTH_BASE_URL}" ]]; then
     say "The service is healthy; the first monitoring cycle is still running." "服务运行正常，首轮监测仍在进行中。"
+else
+    say "The service is running; the custom listen address was not probed from this host." "服务已在运行；由于使用自定义监听地址，本次未在本机探测 HTTP 接口。"
 fi
+case "${LISTEN_HOST}" in
+    127.*|::1) ;;
+    *)
+        say "Reminder: the port is reachable from the network; access is enforced by the IP allowlist alone. Restrict it in the firewall as well." \
+            "提醒：该端口可从网络访问，访问控制仅由 IP 白名单实施，请同时在防火墙上限制来源。"
+        ;;
+esac
 if [[ "${ALLOW_ALL}" == "true" ]]; then
     say "Reminder: the metrics port is open to all IP addresses." "提醒：当前指标端口允许所有 IP 访问。"
 fi

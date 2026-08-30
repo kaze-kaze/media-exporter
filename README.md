@@ -49,18 +49,21 @@ bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/do
 
 The server needs root or sudo access, `curl` or `wget`, `tar`, and outbound HTTPS access to GitHub.
 
-The installer asks for: language, monitoring scope, interval in minutes, listening port, IP allowlist, and installation directory. Choosing public access requires an explicit second confirmation.
+The installer asks for: language, monitoring scope, interval in minutes, listening address, listening port, IP allowlist, and installation directory. Choosing public access requires an explicit second confirmation.
 
 Automatic mode monitors Global services plus the detected server region. A manually selected region also includes Global services. AI mode monitors Global services, the detected server region, and AI services together.
 
 Defaults:
 
 - Interval: `30` minutes
+- Listening address: `0.0.0.0`, every IPv4 interface; enter `127.0.0.1` to bind this host only
 - Port: `9111`
 - Installation directory: `/opt/media-exporter`
 - Access: `127.0.0.1/32` and `::1/128` only
 
-After the installer reports success, verify the service locally:
+The listening address decides which interfaces accept a TCP connection; the allowlist decides which source addresses receive a response. With the default `0.0.0.0` the port is reachable from the IPv4 network and every non-allowlisted request is answered with HTTP 403, so restrict the port in the firewall as well, or bind `127.0.0.1` when Prometheus runs on the same host.
+
+The installer prints the configured metrics address. With the default listening address, verify the service locally:
 
 ```bash
 curl -fsS http://127.0.0.1:9111/-/healthy

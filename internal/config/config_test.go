@@ -74,3 +74,30 @@ func TestParseAllowlistRejectsIPv6Zone(t *testing.T) {
 		t.Fatal("ParseAllowlist accepted an IPv6 zone")
 	}
 }
+
+func TestValidateListenHost(t *testing.T) {
+	for _, tt := range []struct {
+		listen string
+		valid  bool
+	}{
+		{listen: ":9111", valid: true},
+		{listen: "0.0.0.0:9111", valid: true},
+		{listen: "127.0.0.1:9111", valid: true},
+		{listen: "192.0.2.10:9111", valid: true},
+		{listen: "[::]:9111", valid: true},
+		{listen: "[::1]:9111", valid: true},
+		{listen: "localhost:9111", valid: true},
+		{listen: "exporter.example.com:9111", valid: true},
+		{listen: "127.0.0.1 :9111", valid: false},
+	} {
+		cfg := Default()
+		cfg.Listen = tt.listen
+		err := cfg.Validate()
+		if tt.valid && err != nil {
+			t.Errorf("Validate(%q) = %v, want nil", tt.listen, err)
+		}
+		if !tt.valid && err == nil {
+			t.Errorf("Validate(%q) accepted an unusable bind address", tt.listen)
+		}
+	}
+}

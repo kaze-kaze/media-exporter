@@ -17,7 +17,10 @@ The installer verifies Linux, CPU architecture, outbound country, and the servic
 2. Creates the non-login `media-exporter` service account.
 3. Installs the binary and configuration; if a service definition already exists, install mode stops and directs the operator to `upgrade`.
 4. Installs a systemd or OpenRC service and enables it at boot.
-5. Starts the service and checks the local health endpoint; failures include service status and recent logs.
+5. Starts the service and checks the health endpoint over the loopback address; failures include service status and recent logs.
+
+When the listening address is a wildcard (`0.0.0.0`, `::`) or a loopback address, the installer verifies `/-/healthy` over loopback, which the allowlist always contains. When the socket is bound to a specific non-loopback address, the local probe would originate from that same address and the allowlist may reject it, so the installer confirms the service stays active instead and says so.
+The loopback-only default allowlist cannot reach a socket bound exclusively to a non-loopback address, so the installer requires an explicit allowlist in that case.
 
 Default paths:
 
@@ -76,7 +79,7 @@ bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/do
 | Field | Description |
 | --- | --- |
 | `language` | `en` or `zh` |
-| `listen` | HTTP listen address; default `:9111` |
+| `listen` | HTTP listen address as `host:port`; the host may be empty, a hostname, or a literal IPv4/IPv6 address. The installer accepts literal addresses and writes `0.0.0.0:9111` by default |
 | `interval_minutes` | Monitoring interval, minimum 1 minute |
 | `selection` | Automatic, regional, AI-augmented, or full monitoring |
 | `detected_country` | Two-letter installation-time country code used as the automatic-mode fallback |
@@ -115,6 +118,8 @@ scrape_configs:
 ```
 
 For a remote Prometheus server, add only its IP or CIDR to `allowlist` and open TCP port `9111` in the firewall only for that source. The installer does not modify firewall rules.
+
+`listen` and `allowlist` are independent layers: `listen` decides which interfaces accept a TCP connection, `allowlist` decides which source addresses receive a response instead of HTTP 403. Binding `127.0.0.1` when Prometheus is local removes the socket from the network entirely.
 
 ## Result States
 
