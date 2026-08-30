@@ -12,6 +12,46 @@ func southeastAsiaProbes() []Probe {
 	return []Probe{
 		{ID: "mewatch", Name: "meWATCH", Groups: []string{"southeast-asia"}, IPv4: true, IPv6: false, Check: checkMeWatch},
 		{ID: "viu", Name: "Viu", Groups: []string{"southeast-asia"}, IPv4: true, IPv6: false, Check: checkViu},
+		{ID: "bilibili_sea", Name: "Bilibili SEA", Groups: []string{"southeast-asia"}, IPv4: true, IPv6: false, Check: checkBilibiliSEA},
+	}
+}
+
+func checkBilibiliSEA(ctx context.Context, client *Client) Outcome {
+	target := "https://api.bilibili.tv/intl/gateway/web/playurl?s_locale=en_US&platform=web&ep_id=347666"
+	resp, err := client.Get(ctx, target, map[string]string{"Accept": "application/json"})
+	if err != nil {
+		return Failure(err)
+	}
+	if outcome, ok := statusOutcome(resp.StatusCode); ok {
+		return outcome
+	}
+	if resp.StatusCode == http.StatusForbidden {
+		return Outcome{State: StateBanned, Info: "HTTP 403"}
+	}
+	return parseBilibiliSEA(resp.Body)
+}
+
+func parseBilibiliSEA(body []byte) Outcome {
+	var value struct {
+		Code    *int   `json:"code"`
+		Message string `json:"message"`
+	}
+	if outcome := decodeJSON(body, &value); outcome.State != "" {
+		return outcome
+	}
+	if value.Code == nil {
+		return ParseFailure(fmt.Errorf("Bilibili SEA response code is missing"))
+	}
+	switch *value.Code {
+	case 0:
+		return Outcome{State: StateUnlocked, Region: "sea"}
+	case 10004001:
+		return Outcome{State: StateBlocked, Region: "sea"}
+	default:
+		if bodyContains(body, "area limit", "region restricted", "not available in your region") {
+			return Outcome{State: StateBlocked, Region: "sea"}
+		}
+		return Unexpected(fmt.Sprintf("unexpected Bilibili SEA response code %d", *value.Code))
 	}
 }
 

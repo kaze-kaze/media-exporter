@@ -315,7 +315,7 @@ while true; do
     say "  8) Taiwan" "  8) 台湾"
     say "  9) Southeast Asia" "  9) 东南亚"
     say " 10) Oceania" " 10) 大洋洲"
-    say " 11) AI services" " 11) AI 服务"
+    say " 11) AI services — includes Global and detected region" " 11) AI 服务 — 同时包含 Global 和检测到的地区"
     say " 12) Everything" " 12) 全部监测"
     ask "Choice (default 1): " "选项（默认 1）："
     ANSWER="${ANSWER:-1}"

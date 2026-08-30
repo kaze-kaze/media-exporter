@@ -28,6 +28,14 @@ func bodyContains(body []byte, values ...string) bool {
 	return false
 }
 
+func boolIsTrue(value *bool) bool {
+	return value != nil && *value
+}
+
+func boolIsFalse(value *bool) bool {
+	return value != nil && !*value
+}
+
 func extractCountry(body []byte) string {
 	text := string(body)
 	for _, pattern := range twoLetterCountryPatterns {

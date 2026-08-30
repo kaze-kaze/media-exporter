@@ -16,7 +16,7 @@ Media Exporter is a lightweight Prometheus exporter that monitors regional avail
 - Release targets for amd64, arm64, armv7, armv6, and 386.
 - Interactive installer in English and Simplified Chinese.
 - Automatic CPU architecture and outbound IP country detection.
-- Automatic region selection, manual region selection, AI-only mode, and full monitoring mode.
+- Automatic region selection, manual region selection, AI-augmented mode, and full monitoring mode.
 - Cached monitoring snapshots: Prometheus scrapes never trigger outbound probes.
 - IPv4, IPv6, individual IP, and CIDR allowlists; loopback-only access by default.
 - Hardened systemd service and OpenRC support with a dedicated non-login account.
@@ -26,15 +26,15 @@ Media Exporter is a lightweight Prometheus exporter that monitors regional avail
 
 | Scope | Services |
 | --- | --- |
-| Global | Netflix, Disney+, YouTube Premium, Prime Video |
-| North America | Hulu, Peacock |
-| Europe | BBC iPlayer, ITVX, ZDF |
-| Japan | Abema |
-| Korea | TVING, Coupang Play |
-| Hong Kong | MyTVSuper, ViuTV |
-| Taiwan | Hami Video, Ofiii |
-| Southeast Asia | meWATCH, Viu |
-| Oceania | ABC iview, SBS on Demand |
+| Global | Netflix, Disney+, YouTube Premium, Prime Video, DAZN, Paramount+ |
+| North America | Hulu, Peacock, Philo, Sling TV, CBC Gem |
+| Europe | BBC iPlayer, ITVX, ZDF, Channel 4, France.tv, Canal+ |
+| Japan | Abema, NHK+, TVer, DMM TV, FOD |
+| Korea | TVING, Coupang Play, KBS Domestic |
+| Hong Kong | MyTVSuper, ViuTV, HOY TV |
+| Taiwan | Hami Video, Ofiii, KKTV, MyVideo, Friday Video |
+| Southeast Asia | meWATCH, Viu, Bilibili SEA |
+| Oceania | ABC iview, SBS on Demand, 10 Play, 9Now |
 | AI | ChatGPT, Gemini, Claude |
 
 Provider behavior changes over time. When an upstream response can no longer be classified safely, Media Exporter reports `parse_error` or `unexpected` instead of guessing an unlock result.
@@ -48,6 +48,8 @@ bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/do
 ```
 
 The installer asks for: language, monitoring scope, interval in minutes, listening port, IP allowlist, and installation directory. Choosing public access requires an explicit second confirmation.
+
+Automatic mode monitors Global services plus the detected server region. A manually selected region also includes Global services. AI mode monitors Global services, the detected server region, and AI services together.
 
 Defaults:
 

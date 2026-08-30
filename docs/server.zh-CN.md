@@ -26,7 +26,7 @@
 | `language` | `en` 或 `zh` |
 | `listen` | HTTP 监听地址，默认 `:9111` |
 | `interval_minutes` | 检测周期，最小 1 分钟 |
-| `selection` | 自动、地区、仅 AI 或全部监测 |
+| `selection` | 自动、地区、AI 组合或全部监测 |
 | `detected_country` | 安装时检测到的双字母国家代码，作为自动模式的后备值 |
 | `allowlist` | IPv4、IPv6、单 IP 或 CIDR 列表 |
 | `concurrency` | 同时运行的探针数量，默认 4 |
@@ -49,7 +49,7 @@ ai
 all
 ```
 
-每轮检测会分别判断 IPv4 和 IPv6 出口。自动模式使用各 IP 协议检测到的地区选择探针；如果实时地区检测不可用，则回退到安装时保存的地区。Prometheus 始终读取上一轮完成的快照，不会触发新的外部检测。
+每轮检测会分别判断 IPv4 和 IPv6 出口。`auto` 会运行 Global 项目和各 IP 协议检测到的地区项目；手动选择地区时同样包含 Global 项目；`ai` 会同时运行 Global、服务器地区和 AI 项目。只有 `global` 会单独运行 Global 项目，`all` 则运行完整项目清单。如果实时地区检测不可用，则回退到安装时保存的地区。Prometheus 始终读取上一轮完成的快照，不会触发新的外部检测。
 
 ## 结果状态
 

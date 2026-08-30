@@ -16,7 +16,7 @@ Media Exporter 是一个面向 Prometheus 的轻量级流媒体与 AI 服务区�
 - 发布目标覆盖 amd64、arm64、armv7、armv6 和 386。
 - 中英文交互式安装。
 - 自动识别处理器架构和服务器出口 IP 地区。
-- 支持自动地区、手动地区、仅 AI 和全部监测模式。
+- 支持自动地区、手动地区、AI 组合和全部监测模式。
 - Prometheus 只读取缓存快照，抓取指标不会触发外部检测。
 - 支持 IPv4、IPv6、单 IP 和 CIDR 白名单，默认仅允许本机访问。
 - systemd 安全加固、OpenRC 支持，并使用无登录权限的专用账号运行。
@@ -26,15 +26,15 @@ Media Exporter 是一个面向 Prometheus 的轻量级流媒体与 AI 服务区�
 
 | 范围 | 服务 |
 | --- | --- |
-| 全球 | Netflix、Disney+、YouTube Premium、Prime Video |
-| 北美 | Hulu、Peacock |
-| 欧洲 | BBC iPlayer、ITVX、ZDF |
-| 日本 | Abema |
-| 韩国 | TVING、Coupang Play |
-| 香港 | MyTVSuper、ViuTV |
-| 台湾 | Hami Video、Ofiii |
-| 东南亚 | meWATCH、Viu |
-| 大洋洲 | ABC iview、SBS on Demand |
+| 全球 | Netflix、Disney+、YouTube Premium、Prime Video、DAZN、Paramount+ |
+| 北美 | Hulu、Peacock、Philo、Sling TV、CBC Gem |
+| 欧洲 | BBC iPlayer、ITVX、ZDF、Channel 4、France.tv、Canal+ |
+| 日本 | Abema、NHK+、TVer、DMM TV、FOD |
+| 韩国 | TVING、Coupang Play、KBS Domestic |
+| 香港 | MyTVSuper、ViuTV、HOY TV |
+| 台湾 | Hami Video、Ofiii、KKTV、MyVideo、Friday Video |
+| 东南亚 | meWATCH、Viu、Bilibili SEA |
+| 大洋洲 | ABC iview、SBS on Demand、10 Play、9Now |
 | AI | ChatGPT、Gemini、Claude |
 
 服务商的接口行为可能随时变化。当上游响应无法安全识别时，Media Exporter 会返回 `parse_error` 或 `unexpected`，而不是猜测解锁结果。
@@ -48,6 +48,8 @@ bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/do
 ```
 
 安装器会依次询问语言、监测范围、分钟级频率、运行端口、IP 白名单和安装目录。选择允许所有 IP 时必须进行二次确认。
+
+自动模式会监测 Global 项目和服务器检测到的地区；手动选择地区时同样会包含 Global 项目；AI 模式则同时监测 Global、服务器地区和 AI 项目。
 
 默认配置：
 

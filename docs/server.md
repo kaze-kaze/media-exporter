@@ -26,7 +26,7 @@ Default paths:
 | `language` | `en` or `zh` |
 | `listen` | HTTP listen address; default `:9111` |
 | `interval_minutes` | Monitoring interval, minimum 1 minute |
-| `selection` | Automatic, regional, AI-only, or full monitoring |
+| `selection` | Automatic, regional, AI-augmented, or full monitoring |
 | `detected_country` | Two-letter installation-time country code used as the automatic-mode fallback |
 | `allowlist` | IPv4, IPv6, individual address, or CIDR entries |
 | `concurrency` | Maximum concurrent probes; default 4 |
@@ -49,7 +49,7 @@ ai
 all
 ```
 
-Each cycle checks IPv4 and IPv6 independently. Automatic mode selects probes from the country detected for each IP family. If live geolocation is unavailable, the exporter falls back to the installation-time country. Prometheus always reads the last completed snapshot and never triggers outbound probes.
+Each cycle checks IPv4 and IPv6 independently. `auto` runs Global probes plus the region detected for each IP family. A manually selected region also includes Global probes. `ai` runs Global probes, the detected region, and AI probes together. `global` is the only regional selection that runs Global probes alone, while `all` runs the complete catalog. If live geolocation is unavailable, the exporter falls back to the installation-time country. Prometheus always reads the last completed snapshot and never triggers outbound probes.
 
 ## Result States
 

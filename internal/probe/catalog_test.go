@@ -18,8 +18,11 @@ func TestSelect(t *testing.T) {
 		want      []string
 	}{
 		{name: "auto", selection: "auto", detected: "japan", want: []string{"global", "regional"}},
+		{name: "auto without regional group", selection: "auto", detected: "global", want: []string{"global"}},
 		{name: "manual region", selection: "japan", want: []string{"global", "regional"}},
-		{name: "AI only", selection: "ai", want: []string{"ai"}},
+		{name: "global only", selection: "global", want: []string{"global"}},
+		{name: "AI with detected region", selection: "ai", detected: "japan", want: []string{"global", "regional", "ai"}},
+		{name: "AI without regional group", selection: "ai", detected: "global", want: []string{"global", "ai"}},
 		{name: "all", selection: "all", want: []string{"global", "regional", "ai"}},
 	}
 	for _, tt := range tests {
@@ -42,5 +45,35 @@ func TestViuRegion(t *testing.T) {
 	}
 	if got := viuRegion("https://www.viu.com/ott/no-service/"); got != "" {
 		t.Fatalf("viuRegion() = %q, want empty", got)
+	}
+}
+
+func TestCatalogContainsApprovedProbes(t *testing.T) {
+	want := []string{
+		"dazn", "paramount_plus",
+		"philo", "sling_tv", "cbc_gem",
+		"channel_4", "france_tv", "canal_plus",
+		"hoy_tv",
+		"kktv", "myvideo", "friday_video",
+		"nhk_plus", "tver", "dmm_tv", "fod",
+		"kbs_domestic",
+		"bilibili_sea",
+		"ten_play", "nine_now",
+	}
+	catalog := Catalog()
+	if len(catalog) != 43 {
+		t.Fatalf("Catalog() contains %d probes, want 43", len(catalog))
+	}
+	seen := make(map[string]bool, len(catalog))
+	for _, item := range catalog {
+		if seen[item.ID] {
+			t.Fatalf("duplicate probe ID %q", item.ID)
+		}
+		seen[item.ID] = true
+	}
+	for _, id := range want {
+		if !seen[id] {
+			t.Errorf("approved probe %q is missing", id)
+		}
 	}
 }

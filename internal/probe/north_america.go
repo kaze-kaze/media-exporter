@@ -5,13 +5,140 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 )
+
+var cbcCountryPattern = regexp.MustCompile(`(?i)"country"\s*:\s*"([A-Z]{2})"`)
 
 func northAmericaProbes() []Probe {
 	return []Probe{
 		{ID: "hulu", Name: "Hulu", Groups: []string{"north-america"}, IPv4: true, IPv6: false, Check: checkHulu},
 		{ID: "peacock", Name: "Peacock", Groups: []string{"north-america"}, IPv4: true, IPv6: true, Check: checkPeacock},
+		{ID: "philo", Name: "Philo", Groups: []string{"north-america"}, IPv4: true, IPv6: false, Check: checkPhilo},
+		{ID: "sling_tv", Name: "Sling TV", Groups: []string{"north-america"}, IPv4: true, IPv6: false, Check: checkSlingTV},
+		{ID: "cbc_gem", Name: "CBC Gem", Groups: []string{"north-america"}, IPv4: true, IPv6: false, Check: checkCBCGem},
+	}
+}
+
+func checkPhilo(ctx context.Context, client *Client) Outcome {
+	resp, err := client.Get(ctx, "https://content-us-east-2-fastly-b.www.philo.com/geo", map[string]string{"Accept": "application/json"})
+	if err != nil {
+		return Failure(err)
+	}
+	if outcome, ok := statusOutcome(resp.StatusCode); ok {
+		return outcome
+	}
+	if resp.StatusCode == http.StatusForbidden {
+		return Outcome{State: StateBanned, Info: "HTTP 403"}
+	}
+	return parsePhilo(resp.Body)
+}
+
+func parsePhilo(body []byte) Outcome {
+	var value struct {
+		Status  string `json:"status"`
+		Country string `json:"country"`
+	}
+	if outcome := decodeJSON(body, &value); outcome.State != "" {
+		return outcome
+	}
+	region := normalizeNorthAmericaCountry(value.Country)
+	if region == "" {
+		return ParseFailure(fmt.Errorf("Philo country is missing"))
+	}
+	switch strings.ToUpper(strings.TrimSpace(value.Status)) {
+	case "SUCCESS":
+		if region == "us" {
+			return Outcome{State: StateUnlocked, Region: region}
+		}
+		return Outcome{State: StateBlocked, Region: region}
+	case "FAIL", "FAILED":
+		return Outcome{State: StateBlocked, Region: region}
+	default:
+		return Unexpected(fmt.Sprintf("unexpected Philo status %q", value.Status))
+	}
+}
+
+func checkSlingTV(ctx context.Context, client *Client) Outcome {
+	resp, err := client.Get(ctx, "https://p-geo.movetv.com/geo", map[string]string{"Accept": "application/json"})
+	if err != nil {
+		return Failure(err)
+	}
+	if outcome, ok := statusOutcome(resp.StatusCode); ok {
+		return outcome
+	}
+	if resp.StatusCode == http.StatusForbidden {
+		return Outcome{State: StateBanned, Info: "HTTP 403"}
+	}
+	return parseSlingTV(resp.Body)
+}
+
+func parseSlingTV(body []byte) Outcome {
+	var value struct {
+		Country         string `json:"country"`
+		IPRestricted    *bool  `json:"ip_restricted"`
+		PlaybackAllowed *bool  `json:"playback_allowed"`
+		AccessAllowed   *bool  `json:"access_allowed"`
+		IPAllowed       *bool  `json:"ip_allowed"`
+	}
+	if outcome := decodeJSON(body, &value); outcome.State != "" {
+		return outcome
+	}
+	region := normalizeNorthAmericaCountry(value.Country)
+	if region == "" {
+		return ParseFailure(fmt.Errorf("Sling TV country is missing"))
+	}
+	if boolIsTrue(value.IPRestricted) || boolIsFalse(value.PlaybackAllowed) || boolIsFalse(value.AccessAllowed) || boolIsFalse(value.IPAllowed) {
+		return Outcome{State: StateBlocked, Region: region}
+	}
+	if region == "us" {
+		return Outcome{State: StateUnlocked, Region: region}
+	}
+	return Outcome{State: StateBlocked, Region: region}
+}
+
+func checkCBCGem(ctx context.Context, client *Client) Outcome {
+	resp, err := client.Get(ctx, "https://www.cbc.ca/g/stats/js/cbc-stats-top.js", map[string]string{"Accept-Language": "en-CA,en;q=0.9"})
+	if err != nil {
+		return Failure(err)
+	}
+	if outcome, ok := statusOutcome(resp.StatusCode); ok {
+		return outcome
+	}
+	if resp.StatusCode == http.StatusForbidden {
+		return Outcome{State: StateBanned, Info: "HTTP 403"}
+	}
+	return parseCBCGem(resp.Body)
+}
+
+func parseCBCGem(body []byte) Outcome {
+	marker := []byte("CBC.APP.SC.LOCALGEO=JSON.parse('")
+	index := strings.Index(string(body), string(marker))
+	if index < 0 {
+		return ParseFailure(fmt.Errorf("CBC geolocation payload is missing"))
+	}
+	match := cbcCountryPattern.FindSubmatch(body[index+len(marker):])
+	if len(match) < 2 {
+		return ParseFailure(fmt.Errorf("CBC country is missing"))
+	}
+	region := strings.ToLower(string(match[1]))
+	if region == "ca" {
+		return Outcome{State: StateUnlocked, Region: region}
+	}
+	return Outcome{State: StateBlocked, Region: region}
+}
+
+func normalizeNorthAmericaCountry(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "us", "usa":
+		return "us"
+	case "ca", "can":
+		return "ca"
+	case "mx", "mex":
+		return "mx"
+	default:
+		return strings.ToLower(strings.TrimSpace(value))
 	}
 }
 

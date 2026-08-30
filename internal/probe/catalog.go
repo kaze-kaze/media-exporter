@@ -3,7 +3,7 @@ package probe
 import "slices"
 
 func Catalog() []Probe {
-	probes := make([]Probe, 0, 32)
+	probes := make([]Probe, 0, 48)
 	probes = append(probes, globalProbes()...)
 	probes = append(probes, northAmericaProbes()...)
 	probes = append(probes, europeProbes()...)
@@ -25,6 +25,10 @@ func Select(catalog []Probe, selection, detectedGroup string) []Probe {
 			wanted[p.ID] = true
 		}
 	case "ai":
+		addGroup(catalog, wanted, "global")
+		if detectedGroup != "" && detectedGroup != "global" {
+			addGroup(catalog, wanted, detectedGroup)
+		}
 		addGroup(catalog, wanted, "ai")
 	case "global":
 		addGroup(catalog, wanted, "global")

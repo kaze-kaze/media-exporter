@@ -11,6 +11,31 @@ func hongKongProbes() []Probe {
 	return []Probe{
 		{ID: "mytvsuper", Name: "MyTVSuper", Groups: []string{"hong-kong"}, IPv4: true, IPv6: false, Check: checkMyTVSuper},
 		{ID: "viutv", Name: "ViuTV", Groups: []string{"hong-kong"}, IPv4: true, IPv6: false, Check: checkViuTV},
+		{ID: "hoy_tv", Name: "HOY TV", Groups: []string{"hong-kong"}, IPv4: true, IPv6: true, Check: checkHOYTV},
+	}
+}
+
+func checkHOYTV(ctx context.Context, client *Client) Outcome {
+	resp, err := client.Get(ctx, "https://hoytv-live-stream.hoy.tv/ch78/index-fhd.m3u8", map[string]string{"Accept": "application/vnd.apple.mpegurl"})
+	if err != nil {
+		return Failure(err)
+	}
+	return hoyTVOutcome(resp.StatusCode, resp.Body)
+}
+
+func hoyTVOutcome(status int, body []byte) Outcome {
+	switch status {
+	case http.StatusOK:
+		if bodyContains(body, "#EXTM3U") {
+			return Outcome{State: StateUnlocked, Region: "hk"}
+		}
+		return ParseFailure(fmt.Errorf("HOY TV playlist marker is missing"))
+	case http.StatusForbidden, http.StatusUnavailableForLegalReasons:
+		return Outcome{State: StateBlocked, Region: "hk"}
+	case http.StatusTooManyRequests:
+		return Outcome{State: StateRateLimited, Info: "HTTP 429"}
+	default:
+		return Unexpected(fmt.Sprintf("unexpected HOY TV response: HTTP %d", status))
 	}
 }
 
