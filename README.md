@@ -1,0 +1,122 @@
+# Media Exporter
+
+English | [Simplified Chinese](README.zh-CN.md)
+
+[![CI](https://github.com/kaze-kaze/media-exporter/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kaze-kaze/media-exporter/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Go](https://img.shields.io/badge/Go-1.26.6-00ADD8?logo=go&logoColor=white)](go.mod)
+
+Media Exporter is a lightweight Prometheus exporter that monitors regional availability for streaming and AI services. It is implemented with the Go standard library and distributed as a static, single-file Linux binary under the MIT License.
+
+> The exporter is ready for use. The Prometheus deployment guide and Grafana dashboard are planned for a later milestone.
+
+## Highlights
+
+- Static Linux binary with no database, Node.js, Python, container runtime, or runtime package dependencies.
+- Release targets for amd64, arm64, armv7, armv6, and 386.
+- Interactive installer in English and Simplified Chinese.
+- Automatic CPU architecture and outbound IP country detection.
+- Automatic region selection, manual region selection, AI-only mode, and full monitoring mode.
+- Cached monitoring snapshots: Prometheus scrapes never trigger outbound probes.
+- IPv4, IPv6, individual IP, and CIDR allowlists; loopback-only access by default.
+- Hardened systemd service and OpenRC support with a dedicated non-login account.
+- SHA-256 verified release archives and no automatic self-update mechanism.
+
+## Supported Probes
+
+| Scope | Services |
+| --- | --- |
+| Global | Netflix, Disney+, YouTube Premium, Prime Video |
+| North America | Hulu, Peacock |
+| Europe | BBC iPlayer, ITVX, ZDF |
+| Japan | Abema |
+| Korea | TVING, Coupang Play |
+| Hong Kong | MyTVSuper, ViuTV |
+| Taiwan | Hami Video, Ofiii |
+| Southeast Asia | meWATCH, Viu |
+| Oceania | ABC iview, SBS on Demand |
+| AI | ChatGPT, Gemini, Claude |
+
+Provider behavior changes over time. When an upstream response can no longer be classified safely, Media Exporter reports `parse_error` or `unexpected` instead of guessing an unlock result.
+
+## Installation
+
+Once a GitHub Release is available, run the standalone interactive installer:
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh)
+```
+
+The installer asks for: language, monitoring scope, interval in minutes, listening port, IP allowlist, and installation directory. Choosing public access requires an explicit second confirmation.
+
+Defaults:
+
+- Interval: `30` minutes
+- Port: `9111`
+- Installation directory: `/opt/media-exporter`
+- Access: `127.0.0.1/32` and `::1/128` only
+
+### Build and install from source
+
+```bash
+go build -o ./media-exporter ./cmd/media-exporter
+sudo MEDIA_EXPORTER_BINARY="$PWD/media-exporter" \
+  MEDIA_EXPORTER_SOURCE_DIR="$PWD" \
+  bash scripts/install.sh
+```
+
+### Run manually
+
+```bash
+go build -o media-exporter ./cmd/media-exporter
+cp config.example.json config.json
+./media-exporter --config ./config.json --check-config
+./media-exporter --config ./config.json
+```
+
+## HTTP Endpoints
+
+- `/metrics` — Prometheus text exposition format.
+- `/-/healthy` — process health check.
+- `/-/ready` — returns success after the first monitoring cycle completes.
+
+## Security Model
+
+- Loopback access is always allowed; remote access must be explicitly allowlisted.
+- Access checks use the direct TCP peer address and do not trust `X-Forwarded-For`.
+- Probe traffic uses the server's direct outbound connection and ignores proxy environment variables.
+- Response bodies are limited to 4 MiB and every outbound request has a timeout.
+- Metrics do not expose upstream response bodies or detailed error strings.
+- The systemd service has no Linux capabilities and runs with a read-only system view.
+
+See [SECURITY.md](SECURITY.md) for vulnerability reporting.
+
+## Documentation
+
+- [Server configuration and operations](docs/server.md)
+- [Server guide (Simplified Chinese)](docs/server.zh-CN.md)
+
+The Prometheus deployment guide and Grafana dashboard will be added after the server interface is stable.
+
+## Development
+
+```bash
+go test ./...
+go test -race ./...
+go vet ./...
+bash -n scripts/install.sh
+```
+
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing a new provider probe.
+
+## Acknowledgements
+
+The project was informed by publicly observable behavior from tools such as [RegionRestrictionCheck](https://github.com/1-stream/RegionRestrictionCheck), [IP.Check.Place](https://ip.check.place), and [SpiritYSDX/ecs](https://gitlab.com/spiritysdx/za). Media Exporter is an independent implementation and does not include those projects as runtime dependencies.
+
+## License
+
+[MIT](LICENSE)
+
+## Disclaimer
+
+Media Exporter is not affiliated with any monitored provider. Use it responsibly and comply with provider terms and applicable laws.

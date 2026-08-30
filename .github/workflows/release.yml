@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.6"
+          cache: false
+
+      - name: Test
+        shell: bash
+        run: |
+          mapfile -d '' go_files < <(git ls-files -z '*.go')
+          unformatted="$(gofmt -l "${go_files[@]}")"
+          if [[ -n "${unformatted}" ]]; then
+            printf '%s\n' "${unformatted}"
+            exit 1
+          fi
+          go vet ./...
+          go test ./...
+          bash -n scripts/install.sh
+
+      - name: Build release archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_version="${GITHUB_REF_NAME#v}"
+          build_date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          mkdir -p dist build
+
+          targets=(
+            "amd64:amd64:"
+            "arm64:arm64:"
+            "armv7:arm:7"
+            "armv6:arm:6"
+            "386:386:"
+          )
+          for target in "${targets[@]}"; do
+            IFS=: read -r asset_arch goarch goarm <<<"${target}"
+            package_dir="build/media-exporter"
+            rm -rf "${package_dir}"
+            mkdir -p "${package_dir}"
+
+            if [[ -n "${goarm}" ]]; then
+              CGO_ENABLED=0 GOOS=linux GOARCH="${goarch}" GOARM="${goarm}" \
+                go build -trimpath -ldflags "-s -w -X main.version=${release_version} -X main.commit=${GITHUB_SHA} -X main.date=${build_date}" \
+                -o "${package_dir}/media-exporter" ./cmd/media-exporter
+            else
+              CGO_ENABLED=0 GOOS=linux GOARCH="${goarch}" \
+                go build -trimpath -ldflags "-s -w -X main.version=${release_version} -X main.commit=${GITHUB_SHA} -X main.date=${build_date}" \
+                -o "${package_dir}/media-exporter" ./cmd/media-exporter
+            fi
+
+            cp LICENSE README.md config.example.json "${package_dir}/"
+            cp -R packaging "${package_dir}/"
+            tar -C build -czf "dist/media-exporter_linux_${asset_arch}.tar.gz" media-exporter
+          done
+
+          cp scripts/install.sh dist/install.sh
+          chmod 0755 dist/install.sh
+          (cd dist && sha256sum media-exporter_linux_*.tar.gz install.sh > checksums.txt)
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" dist/* --generate-notes --verify-tag
+          fi

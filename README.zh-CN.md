@@ -1,0 +1,122 @@
+# Media Exporter
+
+[English](README.md) | 简体中文
+
+[![CI](https://github.com/kaze-kaze/media-exporter/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kaze-kaze/media-exporter/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Go](https://img.shields.io/badge/Go-1.26.6-00ADD8?logo=go&logoColor=white)](go.mod)
+
+Media Exporter 是一个面向 Prometheus 的轻量级流媒体与 AI 服务区域可用性监测器。服务端使用 Go 标准库实现，以静态 Linux 单文件程序发布，并采用 MIT License 开源。
+
+> Exporter 服务端已经可用。Prometheus 部署教程与 Grafana 面板将在后续里程碑中补充。
+
+## 核心特点
+
+- Linux 静态单文件运行，无数据库、Node.js、Python、容器或运行时软件包依赖。
+- 发布目标覆盖 amd64、arm64、armv7、armv6 和 386。
+- 中英文交互式安装。
+- 自动识别处理器架构和服务器出口 IP 地区。
+- 支持自动地区、手动地区、仅 AI 和全部监测模式。
+- Prometheus 只读取缓存快照，抓取指标不会触发外部检测。
+- 支持 IPv4、IPv6、单 IP 和 CIDR 白名单，默认仅允许本机访问。
+- systemd 安全加固、OpenRC 支持，并使用无登录权限的专用账号运行。
+- 发布包使用 SHA-256 校验，服务本体不会自动更新。
+
+## 支持的检测项目
+
+| 范围 | 服务 |
+| --- | --- |
+| 全球 | Netflix、Disney+、YouTube Premium、Prime Video |
+| 北美 | Hulu、Peacock |
+| 欧洲 | BBC iPlayer、ITVX、ZDF |
+| 日本 | Abema |
+| 韩国 | TVING、Coupang Play |
+| 香港 | MyTVSuper、ViuTV |
+| 台湾 | Hami Video、Ofiii |
+| 东南亚 | meWATCH、Viu |
+| 大洋洲 | ABC iview、SBS on Demand |
+| AI | ChatGPT、Gemini、Claude |
+
+服务商的接口行为可能随时变化。当上游响应无法安全识别时，Media Exporter 会返回 `parse_error` 或 `unexpected`，而不是猜测解锁结果。
+
+## 一键安装
+
+GitHub Release 发布后，可以运行独立的交互式安装器：
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh)
+```
+
+安装器会依次询问语言、监测范围、分钟级频率、运行端口、IP 白名单和安装目录。选择允许所有 IP 时必须进行二次确认。
+
+默认配置：
+
+- 监测频率：`30` 分钟
+- 端口：`9111`
+- 安装目录：`/opt/media-exporter`
+- 访问范围：仅 `127.0.0.1/32` 和 `::1/128`
+
+### 从源码构建并安装
+
+```bash
+go build -o ./media-exporter ./cmd/media-exporter
+sudo MEDIA_EXPORTER_BINARY="$PWD/media-exporter" \
+  MEDIA_EXPORTER_SOURCE_DIR="$PWD" \
+  bash scripts/install.sh
+```
+
+### 手动运行
+
+```bash
+go build -o media-exporter ./cmd/media-exporter
+cp config.example.json config.json
+./media-exporter --config ./config.json --check-config
+./media-exporter --config ./config.json
+```
+
+## HTTP 接口
+
+- `/metrics`：Prometheus 文本指标。
+- `/-/healthy`：进程健康检查。
+- `/-/ready`：首轮监测完成后返回成功。
+
+## 安全边界
+
+- 始终允许本机访问；远程地址必须显式加入白名单。
+- 白名单依据 TCP 直接连接地址判断，不信任 `X-Forwarded-For`。
+- 探针使用服务器直接出口，不读取代理环境变量。
+- 单次响应体最多读取 4 MiB，所有外部请求均有超时。
+- 指标不会暴露上游响应正文或详细错误文本。
+- systemd 服务不具备额外 Linux capabilities，系统目录默认只读。
+
+安全问题提交方式见 [SECURITY.md](SECURITY.md)。
+
+## 文档
+
+- [中文服务端配置与运维说明](docs/server.zh-CN.md)
+- [Server configuration and operations](docs/server.md)
+
+Prometheus 部署教程和 Grafana 面板将在服务端接口稳定后补充。
+
+## 开发验证
+
+```bash
+go test ./...
+go test -race ./...
+go vet ./...
+bash -n scripts/install.sh
+```
+
+提交新的服务探针前，请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 致谢
+
+项目参考了 [RegionRestrictionCheck](https://github.com/1-stream/RegionRestrictionCheck)、[IP.Check.Place](https://ip.check.place) 和 [SpiritYSDX/ecs](https://gitlab.com/spiritysdx/za) 等公开工具可观察到的检测行为。Media Exporter 为独立实现，不将这些项目作为运行依赖。
+
+## License
+
+[MIT](LICENSE)
+
+## 免责声明
+
+Media Exporter 与任何被监测服务商均无关联。请合理使用，并遵守服务条款及适用法律。

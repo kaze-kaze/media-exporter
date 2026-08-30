@@ -1,0 +1,17 @@
+#!/sbin/openrc-run
+
+name="Media Exporter"
+description="Streaming availability monitor for Prometheus"
+command="@INSTALL_DIR@/media-exporter"
+command_args="--config @INSTALL_DIR@/config.json"
+command_user="@SERVICE_USER@:@SERVICE_GROUP@"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+start_stop_daemon_args="--make-pidfile"
+output_log="/var/log/media-exporter.log"
+error_log="/var/log/media-exporter.log"
+
+depend() {
+    need net
+    after firewall
+}

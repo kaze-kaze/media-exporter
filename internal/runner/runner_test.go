@@ -1,0 +1,60 @@
+package runner
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"testing"
+
+	"github.com/kaze-kaze/media-exporter/internal/config"
+	"github.com/kaze-kaze/media-exporter/internal/geo"
+	"github.com/kaze-kaze/media-exporter/internal/probe"
+)
+
+type fakeDetector struct{}
+
+func (fakeDetector) Detect(_ context.Context, ipVersion string) (geo.Result, error) {
+	if ipVersion == "4" {
+		return geo.Result{Available: true, Country: "JP", Source: "test"}, nil
+	}
+	return geo.Result{}, errors.New("IPv6 unavailable")
+}
+
+func TestRunOnceSelectsDetectedRegion(t *testing.T) {
+	cfg := config.Default()
+	catalog := []probe.Probe{
+		{ID: "global", Name: "Global", Groups: []string{"global"}, IPv4: true, Check: unlocked},
+		{ID: "japan", Name: "Japan", Groups: []string{"japan"}, IPv4: true, Check: unlocked},
+		{ID: "europe", Name: "Europe", Groups: []string{"europe"}, IPv4: true, Check: unlocked},
+	}
+	r := New(cfg, catalog, fakeDetector{})
+	snapshot := r.RunOnce(context.Background())
+
+	got := make([]string, 0, len(snapshot.Results))
+	for _, result := range snapshot.Results {
+		got = append(got, result.Service)
+	}
+	if want := []string{"global", "japan"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("services = %v, want %v", got, want)
+	}
+	if !snapshot.Ready() || snapshot.Geo[0].Country != "JP" || snapshot.Geo[0].Group != "japan" {
+		t.Fatalf("unexpected snapshot: %+v", snapshot)
+	}
+}
+
+func TestSnapshotReturnsCopy(t *testing.T) {
+	cfg := config.Default()
+	catalog := []probe.Probe{{ID: "global", Name: "Global", Groups: []string{"global"}, IPv4: true, Check: unlocked}}
+	r := New(cfg, catalog, fakeDetector{})
+	r.RunOnce(context.Background())
+
+	first := r.Snapshot()
+	first.Results[0].Service = "changed"
+	if got := r.Snapshot().Results[0].Service; got != "global" {
+		t.Fatalf("stored snapshot was mutated: %q", got)
+	}
+}
+
+func unlocked(context.Context, *probe.Client) probe.Outcome {
+	return probe.Outcome{State: probe.StateUnlocked}
+}

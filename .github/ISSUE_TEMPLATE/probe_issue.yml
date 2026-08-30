@@ -1,0 +1,43 @@
+name: Provider probe issue
+description: Report an incorrect, stale, or proposed provider probe
+title: "[Probe]: "
+body:
+  - type: input
+    id: provider
+    attributes:
+      label: Provider
+    validations:
+      required: true
+  - type: input
+    id: region
+    attributes:
+      label: Tested region
+      placeholder: Country code or region group; do not include an IP address
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Observed problem
+      options:
+        - False unlocked result
+        - False blocked result
+        - Network or timeout error
+        - Parse or unexpected response
+        - New provider request
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized evidence
+      description: Describe status codes and stable response signals without posting credentials, cookies, or full response bodies.
+    validations:
+      required: true
+  - type: checkboxes
+    id: endpoint
+    attributes:
+      label: Endpoint safety
+      options:
+        - label: The proposed check uses a public endpoint and does not require credentials or bypass access controls.
+          required: true

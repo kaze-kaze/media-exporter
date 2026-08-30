@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a reproducible exporter, installer, or metrics problem
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting a problem. Remove credentials, tokens, public IP addresses, and personal information before submitting.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v0.1.0 or commit SHA
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Linux distribution and architecture
+      placeholder: Debian 13, amd64
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem description
+      description: Describe the expected and actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs or metrics
+      render: text
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety confirmation
+      options:
+        - label: I removed credentials, tokens, personal information, and complete public IP addresses.
+          required: true

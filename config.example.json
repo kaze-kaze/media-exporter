@@ -1,0 +1,12 @@
+{
+  "language": "en",
+  "listen": ":9111",
+  "interval_minutes": 30,
+  "selection": "auto",
+  "allowlist": [
+    "127.0.0.1/32",
+    "::1/128"
+  ],
+  "concurrency": 4,
+  "request_timeout_seconds": 12
+}
