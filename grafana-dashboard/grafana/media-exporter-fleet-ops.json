@@ -1,0 +1,2103 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "enable": true,
+        "expr": "media_exporter_build_info{job=\"$job\", instance=~\"$instance\"}\nunless on(instance, version, commit)\nmedia_exporter_build_info{job=\"$job\", instance=~\"$instance\"} offset 5m",
+        "hide": false,
+        "iconColor": "purple",
+        "name": "版本变更 Build change",
+        "step": "5m",
+        "tagKeys": "instance,version",
+        "textFormat": "{{instance}} → {{version}}",
+        "titleFormat": "media-exporter 版本变更"
+      }
+    ]
+  },
+  "description": "media-exporter 多节点运维视图。解锁率仅按确定性结果计算（unlocked / unlocked|restricted|blocked|banned|rate_limited），技术故障单独统计。分组一律使用 probe_group 标签。",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 1,
+      "panels": [],
+      "title": "节点总览 · Fleet Summary",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Prometheus 采集成功的节点数。为 0 通常是 allowlist 未放通 Prometheus 服务器 IP（默认仅 loopback，远程会返回 403）。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 0,
+          "mappings": [
+            { "options": { "match": "null", "result": { "color": "text", "index": 0, "text": "无采集目标" } }, "type": "special" }
+          ],
+          "noValue": "无采集目标",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 3, "x": 0, "y": 1 },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "sum(up{job=\"$job\", instance=~\"$instance\"})",
+          "instant": true,
+          "legendFormat": "在线",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "节点在线 Nodes Up",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "集群解锁率按确定性探针结果加权：state=\"unlocked\" / state=~\"unlocked|restricted|blocked|banned|rate_limited\"。节点、分组和 IP 族的探针数量可能不同，因此它不是各节点解锁率的简单平均。分母存在但无 unlocked 时显示 0%，分母不存在才显示 No data。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 1,
+          "mappings": [
+            { "options": { "match": "null", "result": { "color": "text", "index": 0, "text": "无确定性结果" } }, "type": "special" }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "无确定性结果",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.7 },
+              { "color": "yellow", "value": 0.85 },
+              { "color": "green", "value": 0.95 }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 3, "x": 3, "y": 1 },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "(\n  sum(media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=\"unlocked\"})\n  or\n  sum(media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"}) * 0\n)\n/\nsum(media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"})",
+          "legendFormat": "解锁率",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "集群解锁率 Unlock Rate",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "探针有效率 = 确定性结果 / 所有非 unsupported 结果。衡量检测质量：低说明 timeout / network_error / parse_error / unexpected 占比高，解锁率本身不可信。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 1,
+          "mappings": [
+            { "options": { "match": "null", "result": { "color": "text", "index": 0, "text": "无有效结果" } }, "type": "special" }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "无有效结果",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.9 },
+              { "color": "yellow", "value": 0.97 },
+              { "color": "green", "value": 0.99 }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 3, "x": 6, "y": 1 },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "(\n  sum(media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"})\n  or\n  sum(media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state!=\"unsupported\"}) * 0\n)\n/\nsum(media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state!=\"unsupported\"})",
+          "legendFormat": "有效率",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "探针有效率 Probe Quality",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "技术故障探针数（timeout / network_error / parse_error / unexpected）。这些不算「未解锁」，单独统计。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 0,
+          "mappings": [],
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "orange", "value": 10 },
+              { "color": "red", "value": 30 }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 3, "x": 9, "y": 1 },
+      "id": 5,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "sum(media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"timeout|network_error|parse_error|unexpected\"}) or vector(0)",
+          "instant": true,
+          "legendFormat": "技术故障",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "技术故障 Tech Failures",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "快照年龄超过 2 × $interval_m 的节点数。计数为零是真实的 0，所以这里用 or vector(0)。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 0,
+          "mappings": [],
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 3, "x": 12, "y": 1 },
+      "id": 6,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "count(\n  (time() - media_exporter_last_probe_timestamp_seconds{job=\"$job\", instance=~\"$instance\"})\n  > 2 * $interval_m * 60\n) or vector(0)",
+          "instant": true,
+          "legendFormat": "过期节点",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "数据过期节点 Stale",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "media_exporter_ready == 0 的节点数：首轮检测尚未完成，该节点的 last_probe_* 指标也不会输出。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 0,
+          "mappings": [],
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 3, "x": 15, "y": 1 },
+      "id": 7,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "count(media_exporter_ready{job=\"$job\", instance=~\"$instance\"} == 0) or vector(0)",
+          "instant": true,
+          "legendFormat": "等待首轮",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "等待首轮检测 Not Ready",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "probe_duration_seconds 是 gauge 不是 histogram，所以这是跨探针分位（当前快照内 95% 的探针快于此值），不是时间维度分位。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 2,
+          "mappings": [],
+          "noValue": "首轮检测尚未完成",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 3 },
+              { "color": "orange", "value": 6 },
+              { "color": "red", "value": 10 }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 3, "x": 18, "y": 1 },
+      "id": 8,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "quantile(0.95, media_exporter_probe_duration_seconds{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\"})",
+          "legendFormat": "p95",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "探测耗时 p95（跨探针）",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "最旧快照年龄。last_probe_timestamp_seconds 只在 ready=1 后输出，缺失即首轮检测尚未完成。阈值基于 $interval_m。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 0,
+          "mappings": [
+            { "options": { "match": "null", "result": { "color": "yellow", "index": 0, "text": "首轮检测尚未完成" } }, "type": "special" }
+          ],
+          "noValue": "首轮检测尚未完成",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1800 },
+              { "color": "red", "value": 3600 }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 3, "x": 21, "y": 1 },
+      "id": 9,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "max(time() - media_exporter_last_probe_timestamp_seconds{job=\"$job\", instance=~\"$instance\"})",
+          "instant": true,
+          "legendFormat": "最旧快照",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "最旧快照年龄 Oldest Snapshot",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "按 instance 的解锁率趋势。probe_group 添加于 exporter 升级后，升级前的历史 series 不带此标签，因此按分组过滤时趋势从升级点开始。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 4,
+            "gradientMode": "none",
+            "hideFrom": { "legend": false, "tooltip": false, "viz": false },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" },
+            "thresholdsStyle": { "mode": "dashed" }
+          },
+          "decimals": 1,
+          "mappings": [],
+          "max": 1,
+          "min": 0,
+          "noValue": "当前筛选条件下没有确定性结果",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "transparent", "value": null },
+              { "color": "red", "value": 0.7 }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 9, "w": 16, "x": 0, "y": 5 },
+      "id": 10,
+      "options": {
+        "legend": {
+          "calcs": ["lastNotNull", "min", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "sortBy": "Last *",
+          "sortDesc": false
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "(\n  sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=\"unlocked\"})\n  or\n  sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"}) * 0\n)\n/\nsum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"})",
+          "legendFormat": "{{instance}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "各节点解锁率趋势 · Unlock Rate by Instance",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "当前快照内 10 种 state 的探针分布。前 5 种为确定性结果（构成解锁率分母），后 5 种为技术故障与不支持。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "hideFrom": { "legend": false, "tooltip": false, "viz": false } },
+          "mappings": [],
+          "noValue": "无探针结果（可能首轮未完成）"
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "unlocked" }, "properties": [{ "id": "color", "value": { "fixedColor": "green", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "restricted" }, "properties": [{ "id": "color", "value": { "fixedColor": "yellow", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "blocked" }, "properties": [{ "id": "color", "value": { "fixedColor": "red", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "banned" }, "properties": [{ "id": "color", "value": { "fixedColor": "dark-red", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "rate_limited" }, "properties": [{ "id": "color", "value": { "fixedColor": "orange", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "timeout" }, "properties": [{ "id": "color", "value": { "fixedColor": "semi-dark-orange", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "network_error" }, "properties": [{ "id": "color", "value": { "fixedColor": "purple", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "parse_error" }, "properties": [{ "id": "color", "value": { "fixedColor": "dark-purple", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "unexpected" }, "properties": [{ "id": "color", "value": { "fixedColor": "text", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "unsupported" }, "properties": [{ "id": "color", "value": { "fixedColor": "dark-blue", "mode": "fixed" } }] }
+        ]
+      },
+      "gridPos": { "h": 9, "w": 8, "x": 16, "y": 5 },
+      "id": 11,
+      "options": {
+        "displayLabels": ["percent"],
+        "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "values": ["value", "percent"] },
+        "pieType": "donut",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "sum by(state) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\"})",
+          "instant": true,
+          "legendFormat": "{{state}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "State 分布 · Probe State Distribution",
+      "type": "piechart"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 },
+      "id": 12,
+      "panels": [],
+      "title": "节点横向对比 · Node Comparison",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "横向对比一律用比率：各节点探针总数不同（auto 模式下 = global + 检测到的分组，再乘实际可用 IP 族），绝对解锁数不可比。IPv6 列区分「无 IPv6 出口」与「有出口但探针不支持」。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto" },
+            "filterable": true,
+            "inspect": false
+          },
+          "mappings": [],
+          "noValue": "无采集数据（检查 up 与 allowlist）",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "解锁率" },
+            "properties": [
+              { "id": "unit", "value": "percentunit" },
+              { "id": "decimals", "value": 1 },
+              { "id": "min", "value": 0 },
+              { "id": "max", "value": 1 },
+              { "id": "custom.cellOptions", "value": { "mode": "gradient", "type": "gauge", "valueDisplayMode": "text" } },
+              { "id": "thresholds", "value": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "orange", "value": 0.7 }, { "color": "yellow", "value": 0.85 }, { "color": "green", "value": 0.95 }] } },
+              { "id": "noValue", "value": "无确定性结果" },
+              { "id": "custom.width", "value": 210 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "探针有效率" },
+            "properties": [
+              { "id": "unit", "value": "percentunit" },
+              { "id": "decimals", "value": 1 },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-text" } },
+              { "id": "thresholds", "value": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "orange", "value": 0.9 }, { "color": "yellow", "value": 0.97 }, { "color": "green", "value": 0.99 }] } },
+              { "id": "noValue", "value": "无有效结果" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "确定性结果" },
+            "properties": [
+              { "id": "decimals", "value": 0 },
+              { "id": "noValue", "value": "—" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "技术故障" },
+            "properties": [
+              { "id": "decimals", "value": 0 },
+              { "id": "noValue", "value": "0" },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-text" } },
+              { "id": "thresholds", "value": { "mode": "absolute", "steps": [{ "color": "text", "value": null }, { "color": "yellow", "value": 1 }, { "color": "orange", "value": 4 }, { "color": "red", "value": 8 }] } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "p95 耗时" },
+            "properties": [
+              { "id": "unit", "value": "s" },
+              { "id": "decimals", "value": 2 },
+              { "id": "noValue", "value": "首轮未完成" },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-text" } },
+              { "id": "thresholds", "value": { "mode": "absolute", "steps": [{ "color": "text", "value": null }, { "color": "yellow", "value": 3 }, { "color": "orange", "value": 6 }, { "color": "red", "value": 10 }] } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "快照年龄" },
+            "properties": [
+              { "id": "unit", "value": "s" },
+              { "id": "decimals", "value": 0 },
+              { "id": "noValue", "value": "首轮检测尚未完成" },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-text" } },
+              { "id": "thresholds", "value": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1800 }, { "color": "red", "value": 3600 }] } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "IPv6 出口" },
+            "properties": [
+              { "id": "mappings", "value": [
+                { "options": { "0": { "color": "text", "index": 0, "text": "无 IPv6 出口" }, "1": { "color": "blue", "index": 1, "text": "可用" } }, "type": "value" },
+                { "options": { "match": "null", "result": { "color": "text", "index": 2, "text": "未上报" } }, "type": "special" }
+              ] },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-text" } },
+              { "id": "noValue", "value": "未上报" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "IPv6 不支持探针" },
+            "properties": [
+              { "id": "decimals", "value": 0 },
+              { "id": "noValue", "value": "IPv6 未参与检测" }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 11, "w": 14, "x": 0, "y": 15 },
+      "id": 13,
+      "options": {
+        "cellHeight": "sm",
+        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
+        "showHeader": true,
+        "sortBy": [{ "desc": false, "displayName": "解锁率" }]
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "(\n  sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=\"unlocked\"})\n  or\n  sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"}) * 0\n)\n/\nsum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "(\n  sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"})\n  or\n  sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state!=\"unsupported\"}) * 0\n)\n/\nsum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state!=\"unsupported\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "C"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"timeout|network_error|parse_error|unexpected\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "D"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "quantile by(instance) (0.95, media_exporter_probe_duration_seconds{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "E"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "time() - media_exporter_last_probe_timestamp_seconds{job=\"$job\", instance=~\"$instance\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "F"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "media_exporter_ip_available{job=\"$job\", instance=~\"$instance\", ip_version=\"6\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "G"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=\"6\", state=\"unsupported\"})\nor\nsum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=\"6\"}) * 0",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "H"
+        }
+      ],
+      "title": "节点明细 · Nodes（比率优先）",
+      "transformations": [
+        { "id": "filterFieldsByName", "options": { "include": { "pattern": "^(instance|Value.*)$" } } },
+        { "id": "joinByField", "options": { "byField": "instance", "mode": "outer" } },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {},
+            "indexByName": {},
+            "renameByName": {
+              "Value #A": "解锁率",
+              "Value #B": "探针有效率",
+              "Value #C": "确定性结果",
+              "Value #D": "技术故障",
+              "Value #E": "p95 耗时",
+              "Value #F": "快照年龄",
+              "Value #G": "IPv6 出口",
+              "Value #H": "IPv6 不支持探针",
+              "instance": "节点 instance"
+            }
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "解锁率排名。无确定性结果的节点显示 No data 而不是 0%，避免把「没测出来」和「一个都没解锁」混为一谈。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 1,
+          "mappings": [
+            { "options": { "match": "null", "result": { "color": "text", "index": 0, "text": "无确定性结果" } }, "type": "special" }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "当前筛选条件下没有确定性结果",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.7 },
+              { "color": "yellow", "value": 0.85 },
+              { "color": "green", "value": 0.95 }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 11, "w": 10, "x": 14, "y": 15 },
+      "id": 14,
+      "options": {
+        "displayMode": "lcd",
+        "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false },
+        "maxVizHeight": 300,
+        "minVizHeight": 14,
+        "minVizWidth": 8,
+        "namePlacement": "left",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true,
+        "sizing": "auto",
+        "valueMode": "color"
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "sort(\n  (\n    sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=\"unlocked\"})\n    or\n    sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"}) * 0\n  )\n  /\n  sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"})\n)",
+          "instant": true,
+          "legendFormat": "{{instance}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "解锁率排名 · Unlock Rate Ranking",
+      "type": "bargauge"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 26 },
+      "id": 16,
+      "panels": [],
+      "title": "服务 × 节点矩阵 · Service Matrix",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "state 是 label 不是值，所以必须走 instant + Table 格式 + Grouping to matrix 变换（行 name / 列 instance / 值 state）。空格 · 表示该节点当前 selection 未包含该分组、或首轮尚未完成 —— 与 unsupported（探针不支持该 IP 族）语义不同。ip_version 由变量固定，避免 v4/v6 撞进同一单元格。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": { "mode": "basic", "type": "color-background" },
+            "filterable": false,
+            "inspect": false,
+            "minWidth": 76
+          },
+          "mappings": [
+            {
+              "options": {
+                "banned": { "color": "dark-red", "index": 3, "text": "BAN 封禁" },
+                "blocked": { "color": "red", "index": 2, "text": "BLK 屏蔽" },
+                "network_error": { "color": "purple", "index": 6, "text": "NET 网络" },
+                "parse_error": { "color": "dark-purple", "index": 7, "text": "ERR 解析" },
+                "rate_limited": { "color": "orange", "index": 4, "text": "RL 限流" },
+                "restricted": { "color": "yellow", "index": 1, "text": "RES 受限" },
+                "timeout": { "color": "semi-dark-orange", "index": 5, "text": "T/O 超时" },
+                "unexpected": { "color": "text", "index": 8, "text": "UNX 异常" },
+                "unlocked": { "color": "green", "index": 0, "text": "UNL 解锁" },
+                "unsupported": { "color": "dark-blue", "index": 9, "text": "N/S 不支持" }
+              },
+              "type": "value"
+            },
+            {
+              "options": { "·": { "color": "transparent", "index": 10, "text": "· 未监控" } },
+              "type": "value"
+            },
+            {
+              "options": { "match": "null", "result": { "color": "transparent", "index": 11, "text": "· 未监控" } },
+              "type": "special"
+            }
+          ],
+          "noValue": "当前筛选条件下没有探针结果",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "name\\instance" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "auto" } },
+              { "id": "custom.align", "value": "left" },
+              { "id": "custom.width", "value": 200 },
+              { "id": "displayName", "value": "服务 Service" }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 14, "w": 24, "x": 0, "y": 27 },
+      "id": 17,
+      "options": {
+        "cellHeight": "sm",
+        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
+        "showHeader": true
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=\"$ip_version_single\", state=~\"$state\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "解锁状态矩阵 · IPv$ip_version_single（cell = state）",
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": { "columnField": "instance", "emptyValue": "·", "rowField": "name", "valueField": "state" }
+        },
+        { "id": "sortBy", "options": { "fields": {}, "sort": [{ "field": "name\\instance" }] } }
+      ],
+      "type": "table"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 41 },
+      "id": 18,
+      "panels": [],
+      "title": "分组视角 · By probe_group",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "按 probe_group 聚合的解锁率（服务商目录分组，不是节点出口地）。某分组没有条目可能是 selection 未包含、所选 IP 族未参与，或当前只有技术故障而没有确定性结果。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 1,
+          "mappings": [
+            { "options": { "match": "null", "result": { "color": "text", "index": 0, "text": "当前筛选下无确定性结果" } }, "type": "special" }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "当前筛选下无确定性结果",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.7 },
+              { "color": "yellow", "value": 0.85 },
+              { "color": "green", "value": 0.95 }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 9, "w": 7, "x": 0, "y": 42 },
+      "id": 19,
+      "options": {
+        "displayMode": "gradient",
+        "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false },
+        "maxVizHeight": 300,
+        "minVizHeight": 14,
+        "minVizWidth": 8,
+        "namePlacement": "left",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true,
+        "sizing": "auto",
+        "valueMode": "color"
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "sort(\n  (\n    sum by(probe_group) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=\"unlocked\"})\n    or\n    sum by(probe_group) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"}) * 0\n  )\n  /\n  sum by(probe_group) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"})\n)",
+          "instant": true,
+          "legendFormat": "{{probe_group}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "按分组解锁率 · By probe_group",
+      "type": "bargauge"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "分组 × 节点解锁率热力矩阵。空单元格 = 该节点当前 selection 未包含该分组，不显示为 0%。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "custom": {
+            "align": "center",
+            "cellOptions": { "mode": "gradient", "type": "color-background" },
+            "filterable": false,
+            "inspect": false,
+            "minWidth": 72
+          },
+          "decimals": 0,
+          "mappings": [
+            { "options": { "match": "null", "result": { "color": "transparent", "index": 0, "text": "未包含 / 无确定性结果" } }, "type": "special" }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "未包含 / 无确定性结果",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.7 },
+              { "color": "yellow", "value": 0.85 },
+              { "color": "green", "value": 0.95 }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "probe_group\\instance" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "auto" } },
+              { "id": "custom.align", "value": "left" },
+              { "id": "custom.width", "value": 150 },
+              { "id": "displayName", "value": "分组 probe_group" }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 9, "w": 10, "x": 7, "y": 42 },
+      "id": 20,
+      "options": {
+        "cellHeight": "sm",
+        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
+        "showHeader": true
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "(\n  sum by(instance, probe_group) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=\"unlocked\"})\n  or\n  sum by(instance, probe_group) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"}) * 0\n)\n/\nsum by(instance, probe_group) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "分组 × 节点解锁率",
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": { "columnField": "instance", "rowField": "probe_group", "valueField": "Value" }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "最慢探针 Top 10。耗时高常伴随 timeout，配合「探针有效率」一起看。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 2,
+          "mappings": [],
+          "noValue": "首轮检测尚未完成",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 3 },
+              { "color": "orange", "value": 6 },
+              { "color": "red", "value": 10 }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 9, "w": 7, "x": 17, "y": 42 },
+      "id": 21,
+      "options": {
+        "displayMode": "basic",
+        "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false },
+        "maxVizHeight": 300,
+        "minVizHeight": 14,
+        "minVizWidth": 8,
+        "namePlacement": "left",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true,
+        "sizing": "auto",
+        "valueMode": "color"
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "topk(10, media_exporter_probe_duration_seconds{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\"})",
+          "instant": true,
+          "legendFormat": "{{name}} · {{instance}} · v{{ip_version}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "最慢探针 Top 10",
+      "type": "bargauge"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 51 },
+      "id": 22,
+      "panels": [],
+      "title": "探测异常 · Failures（技术故障 ≠ 未解锁）",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "技术故障明细：timeout / network_error / parse_error / unexpected。这些结果被排除在解锁率分母之外，只影响探针有效率。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto" },
+            "filterable": true,
+            "inspect": false
+          },
+          "mappings": [],
+          "noValue": "无技术故障",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "state" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-background" } },
+              { "id": "mappings", "value": [{ "options": {
+                "network_error": { "color": "purple", "index": 1, "text": "network_error" },
+                "parse_error": { "color": "dark-purple", "index": 2, "text": "parse_error" },
+                "timeout": { "color": "semi-dark-orange", "index": 0, "text": "timeout" },
+                "unexpected": { "color": "text", "index": 3, "text": "unexpected" }
+              }, "type": "value" }] },
+              { "id": "custom.width", "value": 140 }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 52 },
+      "id": 23,
+      "options": {
+        "cellHeight": "sm",
+        "footer": { "countRows": true, "fields": "", "reducer": ["count"], "show": true },
+        "showHeader": true,
+        "sortBy": [{ "desc": false, "displayName": "节点 instance" }]
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"timeout|network_error|parse_error|unexpected\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "技术故障明细 · Tech Failures",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "Value": true, "__name__": true, "job": true, "region": true, "service": true },
+            "includeByName": {},
+            "indexByName": { "instance": 0, "name": 1, "probe_group": 2, "ip_version": 3, "state": 4 },
+            "renameByName": { "instance": "节点 instance", "ip_version": "IP 族", "name": "服务 name", "probe_group": "分组 probe_group", "state": "state" }
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "确定性的非解锁结果：restricted / blocked / banned / rate_limited。这些是真实的地区限制，计入解锁率分母。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto" },
+            "filterable": true,
+            "inspect": false
+          },
+          "mappings": [],
+          "noValue": "无受限或屏蔽结果",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "state" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-background" } },
+              { "id": "mappings", "value": [{ "options": {
+                "banned": { "color": "dark-red", "index": 2, "text": "banned" },
+                "blocked": { "color": "red", "index": 1, "text": "blocked" },
+                "rate_limited": { "color": "orange", "index": 3, "text": "rate_limited" },
+                "restricted": { "color": "yellow", "index": 0, "text": "restricted" }
+              }, "type": "value" }] },
+              { "id": "custom.width", "value": 140 }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 52 },
+      "id": 24,
+      "options": {
+        "cellHeight": "sm",
+        "footer": { "countRows": true, "fields": "", "reducer": ["count"], "show": true },
+        "showHeader": true,
+        "sortBy": [{ "desc": false, "displayName": "节点 instance" }]
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=~\"$ip_version\", state=~\"restricted|blocked|banned|rate_limited\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "受限 / 屏蔽明细 · Restricted & Blocked",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "Value": true, "__name__": true, "job": true, "service": true },
+            "includeByName": {},
+            "indexByName": { "instance": 0, "name": 1, "probe_group": 2, "ip_version": 3, "state": 4, "region": 5 },
+            "renameByName": { "instance": "节点 instance", "ip_version": "IP 族", "name": "服务 name", "probe_group": "分组 probe_group", "region": "解锁地区 region", "state": "state" }
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 61 },
+      "id": 25,
+      "panels": [],
+      "title": "出口 IP 与 IPv6 覆盖 · Egress & IPv6",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "ip_info 的 region_group 是节点出口所在地（geo.GroupForCountry），与服务目录分组 probe_group 语义不同，不可混用。ip_info 仅在首轮完成且 country 非空时输出；缺失可能是首轮未完成或出口地理识别失败。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto" },
+            "filterable": true,
+            "inspect": false
+          },
+          "mappings": [],
+          "noValue": "地理信息未上报（首轮未完成或识别失败）",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "IP 族" },
+            "properties": [{ "id": "custom.width", "value": 80 }]
+          }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 9, "x": 0, "y": 62 },
+      "id": 26,
+      "options": {
+        "cellHeight": "sm",
+        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
+        "showHeader": true,
+        "sortBy": [{ "desc": false, "displayName": "节点 instance" }]
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "media_exporter_ip_info{job=\"$job\", instance=~\"$instance\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "出口国家与地区 · ip_info（region_group = 节点出口地）",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "Value": true, "__name__": true, "job": true },
+            "includeByName": {},
+            "indexByName": { "country": 2, "instance": 0, "ip_version": 1, "region_group": 3, "source": 4 },
+            "renameByName": { "country": "出口国家 country", "instance": "节点 instance", "ip_version": "IP 族", "region_group": "出口地区 region_group", "source": "识别来源 source" }
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "ip_available{ip_version=\"6\"} == 0 表示节点没有可用 IPv6 出口 —— 此时该节点完全不会产生 IPv6 探针 series。与「有 IPv6 出口但某服务 state=unsupported」是两回事。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [
+            { "options": {
+              "0": { "color": "text", "index": 0, "text": "无 IPv6 出口" },
+              "1": { "color": "blue", "index": 1, "text": "IPv6 可用" }
+            }, "type": "value" },
+            { "options": { "match": "null", "result": { "color": "yellow", "index": 2, "text": "未上报（首轮未完成）" } }, "type": "special" }
+          ],
+          "noValue": "未上报（首轮未完成）",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 5, "x": 9, "y": 62 },
+      "id": 27,
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": true },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": false
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "media_exporter_ip_available{job=\"$job\", instance=~\"$instance\", ip_version=\"6\"}",
+          "instant": true,
+          "legendFormat": "{{instance}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "IPv6 出口可用性 · ip_available",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "IPv6 出口可用、但探针自身不支持 IPv6（Probe.IPv6 = false → state=unsupported）。No data 意味着 IPv6 完全未参与检测，不是「0 个不支持」。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 0,
+          "mappings": [
+            { "options": { "match": "null", "result": { "color": "text", "index": 0, "text": "IPv6 未参与检测" } }, "type": "special" }
+          ],
+          "noValue": "IPv6 未参与检测",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "dark-blue", "value": null }] },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 5, "x": 14, "y": 62 },
+      "id": 28,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": true },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": false
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=\"6\", state=\"unsupported\"})\nor\nsum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", ip_version=\"6\"}) * 0",
+          "instant": true,
+          "legendFormat": "{{instance}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "IPv6 不支持的探针数 · unsupported",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "IPv4 与 IPv6 解锁率分开对比（by instance, ip_version）。IPv6 缺失的节点这里没有条目，而不是显示 0%。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 1,
+          "mappings": [
+            { "options": { "match": "null", "result": { "color": "text", "index": 0, "text": "无确定性结果 / 未参与检测" } }, "type": "special" }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "无确定性结果 / 未参与检测",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.7 },
+              { "color": "yellow", "value": 0.85 },
+              { "color": "green", "value": 0.95 }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 5, "x": 19, "y": 62 },
+      "id": 29,
+      "options": {
+        "displayMode": "lcd",
+        "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false },
+        "maxVizHeight": 300,
+        "minVizHeight": 12,
+        "minVizWidth": 8,
+        "namePlacement": "left",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true,
+        "sizing": "auto",
+        "valueMode": "color"
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "(\n  sum by(instance, ip_version) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", state=\"unlocked\"})\n  or\n  sum by(instance, ip_version) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"}) * 0\n)\n/\nsum by(instance, ip_version) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\", service=~\"$service\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"})",
+          "instant": true,
+          "legendFormat": "{{instance}} v{{ip_version}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "IPv4 vs IPv6 解锁率",
+      "type": "bargauge"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 70 },
+      "id": 30,
+      "panels": [],
+      "title": "AI 服务 · probe_group = ai",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "AI 分组各服务的跨节点解锁率。分组通过 probe_group=\"ai\" 选取，不含任何服务清单正则。",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "decimals": 1,
+          "mappings": [
+            { "options": { "match": "null", "result": { "color": "text", "index": 0, "text": "AI 未参与或无确定性结果" } }, "type": "special" }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "AI 未参与或无确定性结果",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.7 },
+              { "color": "yellow", "value": 0.85 },
+              { "color": "green", "value": 0.95 }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 71 },
+      "id": 31,
+      "options": {
+        "displayMode": "gradient",
+        "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false },
+        "maxVizHeight": 300,
+        "minVizHeight": 24,
+        "minVizWidth": 8,
+        "namePlacement": "left",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true,
+        "sizing": "auto",
+        "valueMode": "color"
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "(\n  sum by(name) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=\"ai\", ip_version=~\"$ip_version\", state=\"unlocked\"})\n  or\n  sum by(name) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=\"ai\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"}) * 0\n)\n/\nsum by(name) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=\"ai\", ip_version=~\"$ip_version\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"})",
+          "instant": true,
+          "legendFormat": "{{name}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "AI 服务解锁率（跨节点）",
+      "type": "bargauge"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "AI 服务 × 节点状态矩阵，probe_group=\"ai\"。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": { "mode": "basic", "type": "color-background" },
+            "filterable": false,
+            "inspect": false,
+            "minWidth": 76
+          },
+          "mappings": [
+            {
+              "options": {
+                "banned": { "color": "dark-red", "index": 3, "text": "BAN 封禁" },
+                "blocked": { "color": "red", "index": 2, "text": "BLK 屏蔽" },
+                "network_error": { "color": "purple", "index": 6, "text": "NET 网络" },
+                "parse_error": { "color": "dark-purple", "index": 7, "text": "ERR 解析" },
+                "rate_limited": { "color": "orange", "index": 4, "text": "RL 限流" },
+                "restricted": { "color": "yellow", "index": 1, "text": "RES 受限" },
+                "timeout": { "color": "semi-dark-orange", "index": 5, "text": "T/O 超时" },
+                "unexpected": { "color": "text", "index": 8, "text": "UNX 异常" },
+                "unlocked": { "color": "green", "index": 0, "text": "UNL 解锁" },
+                "unsupported": { "color": "dark-blue", "index": 9, "text": "N/S 不支持" }
+              },
+              "type": "value"
+            },
+            { "options": { "·": { "color": "transparent", "index": 10, "text": "· 未监控" } }, "type": "value" },
+            { "options": { "match": "null", "result": { "color": "transparent", "index": 11, "text": "· 未监控" } }, "type": "special" }
+          ],
+          "noValue": "AI 未参与或无探针结果",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "name\\instance" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "auto" } },
+              { "id": "custom.align", "value": "left" },
+              { "id": "custom.width", "value": 160 },
+              { "id": "displayName", "value": "AI 服务" }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 7, "w": 16, "x": 8, "y": 71 },
+      "id": 32,
+      "options": {
+        "cellHeight": "sm",
+        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
+        "showHeader": true
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=\"ai\", ip_version=\"$ip_version_single\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "AI 状态矩阵 · IPv$ip_version_single",
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": { "columnField": "instance", "emptyValue": "·", "rowField": "name", "valueField": "state" }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 78 },
+      "id": 33,
+      "panels": [],
+      "title": "接入诊断 · Node Diagnostics（No data 归因）",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "把每一种 No data 归到具体原因：采集不可达 / 等待首轮检测 / 出口地理识别失败 / 无 IPv6 出口 / 数据已过期。任何一列为空都有独立文案，不映射成 0。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto" },
+            "filterable": true,
+            "inspect": false
+          },
+          "mappings": [],
+          "noValue": "无采集数据（检查 up 与 allowlist）",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "采集 up" },
+            "properties": [
+              { "id": "mappings", "value": [
+                { "options": { "0": { "color": "red", "index": 0, "text": "不可达 / 403（检查 allowlist）" }, "1": { "color": "green", "index": 1, "text": "在线" } }, "type": "value" },
+                { "options": { "match": "null", "result": { "color": "red", "index": 2, "text": "无采集目标" } }, "type": "special" }
+              ] },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-background" } },
+              { "id": "custom.width", "value": 220 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "就绪 ready" },
+            "properties": [
+              { "id": "mappings", "value": [
+                { "options": { "0": { "color": "yellow", "index": 0, "text": "等待首轮检测" }, "1": { "color": "green", "index": 1, "text": "就绪" } }, "type": "value" },
+                { "options": { "match": "null", "result": { "color": "red", "index": 2, "text": "指标缺失（未采集到）" } }, "type": "special" }
+              ] },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-background" } },
+              { "id": "custom.width", "value": 170 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "检测中 running" },
+            "properties": [
+              { "id": "mappings", "value": [
+                { "options": { "0": { "color": "text", "index": 0, "text": "空闲" }, "1": { "color": "blue", "index": 1, "text": "检测中" } }, "type": "value" },
+                { "options": { "match": "null", "result": { "color": "text", "index": 2, "text": "—" } }, "type": "special" }
+              ] },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-text" } },
+              { "id": "custom.width", "value": 110 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "快照年龄" },
+            "properties": [
+              { "id": "unit", "value": "s" },
+              { "id": "decimals", "value": 0 },
+              { "id": "noValue", "value": "首轮检测尚未完成" },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-text" } },
+              { "id": "thresholds", "value": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1800 }, { "color": "red", "value": 3600 }] } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "上轮耗时" },
+            "properties": [
+              { "id": "unit", "value": "s" },
+              { "id": "decimals", "value": 1 },
+              { "id": "noValue", "value": "首轮检测尚未完成" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "IPv4 出口" },
+            "properties": [
+              { "id": "mappings", "value": [
+                { "options": { "0": { "color": "red", "index": 0, "text": "无 IPv4 出口" }, "1": { "color": "green", "index": 1, "text": "可用" } }, "type": "value" },
+                { "options": { "match": "null", "result": { "color": "yellow", "index": 2, "text": "未上报" } }, "type": "special" }
+              ] },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-text" } },
+              { "id": "custom.width", "value": 120 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "IPv6 出口" },
+            "properties": [
+              { "id": "mappings", "value": [
+                { "options": { "0": { "color": "text", "index": 0, "text": "无 IPv6 出口" }, "1": { "color": "blue", "index": 1, "text": "可用" } }, "type": "value" },
+                { "options": { "match": "null", "result": { "color": "yellow", "index": 2, "text": "未上报" } }, "type": "special" }
+              ] },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-text" } },
+              { "id": "custom.width", "value": 130 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "地理识别" },
+            "properties": [
+              { "id": "mappings", "value": [
+                { "options": { "1": { "color": "yellow", "index": 0, "text": "仅单栈已识别" }, "2": { "color": "green", "index": 1, "text": "双栈已识别" } }, "type": "value" },
+                { "options": { "match": "null", "result": { "color": "red", "index": 2, "text": "出口地理识别失败" } }, "type": "special" }
+              ] },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-background" } },
+              { "id": "noValue", "value": "出口地理识别失败" },
+              { "id": "custom.width", "value": 170 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "已探测分组数" },
+            "properties": [
+              { "id": "decimals", "value": 0 },
+              { "id": "noValue", "value": "无探针结果" },
+              { "id": "custom.width", "value": 130 }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 79 },
+      "id": 34,
+      "options": {
+        "cellHeight": "sm",
+        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
+        "showHeader": true,
+        "sortBy": [{ "desc": false, "displayName": "节点 instance" }]
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "up{job=\"$job\", instance=~\"$instance\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "media_exporter_ready{job=\"$job\", instance=~\"$instance\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "media_exporter_probe_cycle_running{job=\"$job\", instance=~\"$instance\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "C"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "time() - media_exporter_last_probe_timestamp_seconds{job=\"$job\", instance=~\"$instance\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "D"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "media_exporter_last_probe_duration_seconds{job=\"$job\", instance=~\"$instance\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "E"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "media_exporter_ip_available{job=\"$job\", instance=~\"$instance\", ip_version=\"4\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "F"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "media_exporter_ip_available{job=\"$job\", instance=~\"$instance\", ip_version=\"6\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "G"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "count by(instance) (media_exporter_ip_info{job=\"$job\", instance=~\"$instance\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "H"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "editorMode": "code",
+          "expr": "count by(instance) (count by(instance, probe_group) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\"}))",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "I"
+        }
+      ],
+      "title": "节点接入诊断 · 每种 No data 的归因",
+      "transformations": [
+        { "id": "filterFieldsByName", "options": { "include": { "pattern": "^(instance|Value.*)$" } } },
+        { "id": "joinByField", "options": { "byField": "instance", "mode": "outer" } },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {},
+            "indexByName": {},
+            "renameByName": {
+              "Value #A": "采集 up",
+              "Value #B": "就绪 ready",
+              "Value #C": "检测中 running",
+              "Value #D": "快照年龄",
+              "Value #E": "上轮耗时",
+              "Value #F": "IPv4 出口",
+              "Value #G": "IPv6 出口",
+              "Value #H": "地理识别",
+              "Value #I": "已探测分组数",
+              "instance": "节点 instance"
+            }
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "collapsed": true,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 89 },
+      "id": 35,
+      "panels": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "description": "版本与提交，用于确认 probe_group 标签已在全部节点生效（升级前的 series 不带该标签）。",
+          "fieldConfig": {
+            "defaults": {
+              "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "filterable": true, "inspect": false },
+              "mappings": [],
+              "noValue": "无采集数据",
+              "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }
+            },
+            "overrides": []
+          },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 90 },
+          "id": 36,
+          "options": {
+            "cellHeight": "sm",
+            "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
+            "showHeader": true
+          },
+          "pluginVersion": "11.3.0",
+          "targets": [
+            {
+              "datasource": { "type": "prometheus", "uid": "${datasource}" },
+              "editorMode": "code",
+              "expr": "media_exporter_build_info{job=\"$job\", instance=~\"$instance\"}",
+              "format": "table",
+              "instant": true,
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "版本信息 · build_info",
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": { "Time": true, "Value": true, "__name__": true, "job": true },
+                "includeByName": {},
+                "indexByName": {},
+                "renameByName": { "commit": "commit", "instance": "节点 instance", "version": "版本" }
+              }
+            }
+          ],
+          "type": "table"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "description": "带 probe_group 标签的 series 覆盖率。升级完成后应为 1；小于 1 说明仍有节点跑旧版本。",
+          "fieldConfig": {
+            "defaults": {
+              "color": { "mode": "thresholds" },
+              "decimals": 1,
+              "mappings": [],
+              "max": 1,
+              "min": 0,
+              "noValue": "无探针结果",
+              "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 0.999 }, { "color": "green", "value": 1 }] },
+              "unit": "percentunit"
+            },
+            "overrides": []
+          },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 90 },
+          "id": 37,
+          "options": {
+            "displayMode": "lcd",
+            "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false },
+            "maxVizHeight": 300,
+            "minVizHeight": 16,
+            "minVizWidth": 8,
+            "namePlacement": "left",
+            "orientation": "horizontal",
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "showUnfilled": true,
+            "sizing": "auto",
+            "valueMode": "color"
+          },
+          "pluginVersion": "11.3.0",
+          "targets": [
+            {
+              "datasource": { "type": "prometheus", "uid": "${datasource}" },
+              "editorMode": "code",
+              "expr": "(\n  sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group!=\"\"})\n  or\n  sum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\"}) * 0\n)\n/\nsum by(instance) (media_exporter_probe_result{job=\"$job\", instance=~\"$instance\"})",
+              "instant": true,
+              "legendFormat": "{{instance}}",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "probe_group 标签覆盖率（升级校验）",
+          "type": "bargauge"
+        }
+      ],
+      "title": "原始指标与升级校验 · Raw Metrics",
+      "type": "row"
+    }
+  ],
+  "preload": false,
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": ["media-exporter", "prometheus", "streaming", "fleet"],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "hide": 0,
+        "includeAll": false,
+        "label": "数据源",
+        "multi": false,
+        "name": "datasource",
+        "options": [],
+        "query": "prometheus",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "type": "datasource"
+      },
+      {
+        "current": { "selected": false, "text": "media-exporter", "value": "media-exporter" },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "definition": "label_values(up, job)",
+        "hide": 0,
+        "includeAll": false,
+        "label": "job",
+        "multi": false,
+        "name": "job",
+        "options": [],
+        "query": { "qryType": 1, "query": "label_values(up, job)", "refId": "job" },
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "definition": "label_values(up{job=\"$job\"}, instance)",
+        "description": "标准 instance 标签，取值来自 Prometheus 的 up 指标，因此抓取失败、403 或尚未就绪的目标仍可被选择。Prometheus 接入时把 instance 配成 hk-01 / uk-lon-01 等可读名称即可，不需要自定义 node 标签。",
+        "hide": 0,
+        "includeAll": true,
+        "label": "instance 节点",
+        "multi": true,
+        "name": "instance",
+        "options": [],
+        "query": { "qryType": 1, "query": "label_values(up{job=\"$job\"}, instance)", "refId": "instance" },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "definition": "label_values(media_exporter_probe_result{job=\"$job\", instance=~\"$instance\"}, probe_group)",
+        "description": "服务商目录分组（global / north-america / europe / japan / korea / hong-kong / taiwan / southeast-asia / oceania / ai）。与 ip_info 的 region_group（节点出口地）语义不同。",
+        "hide": 0,
+        "includeAll": true,
+        "label": "probe_group 分组",
+        "multi": true,
+        "name": "probe_group",
+        "options": [],
+        "query": { "qryType": 1, "query": "label_values(media_exporter_probe_result{job=\"$job\", instance=~\"$instance\"}, probe_group)", "refId": "probe_group" },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "definition": "label_values(media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\"}, service)",
+        "description": "服务筛选，取值来自 label_values —— 没有任何写死的服务清单。",
+        "hide": 0,
+        "includeAll": true,
+        "label": "service 服务",
+        "multi": true,
+        "name": "service",
+        "options": [],
+        "query": { "qryType": 1, "query": "label_values(media_exporter_probe_result{job=\"$job\", instance=~\"$instance\", probe_group=~\"$probe_group\"}, service)", "refId": "service" },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+        "description": "IP 族筛选，作用于比率与耗时类面板。矩阵面板使用单选的 ip_version_single。",
+        "hide": 0,
+        "includeAll": true,
+        "label": "ip_version",
+        "multi": true,
+        "name": "ip_version",
+        "options": [
+          { "selected": false, "text": "4", "value": "4" },
+          { "selected": false, "text": "6", "value": "6" }
+        ],
+        "query": "4,6",
+        "skipUrlSync": false,
+        "type": "custom"
+      },
+      {
+        "current": { "selected": true, "text": "4", "value": "4" },
+        "description": "矩阵类面板必须固定单一 IP 族，否则 v4 与 v6 会争抢同一个单元格。",
+        "hide": 0,
+        "includeAll": false,
+        "label": "矩阵 IP 族",
+        "multi": false,
+        "name": "ip_version_single",
+        "options": [
+          { "selected": true, "text": "4", "value": "4" },
+          { "selected": false, "text": "6", "value": "6" }
+        ],
+        "query": "4,6",
+        "skipUrlSync": false,
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+        "description": "仅用于矩阵面板的 state 筛选。比率类面板不使用此变量 —— 解锁率的分子分母语义固定，不可被筛选改写。",
+        "hide": 0,
+        "includeAll": true,
+        "label": "state（仅矩阵）",
+        "multi": true,
+        "name": "state",
+        "options": [
+          { "selected": false, "text": "unlocked", "value": "unlocked" },
+          { "selected": false, "text": "restricted", "value": "restricted" },
+          { "selected": false, "text": "blocked", "value": "blocked" },
+          { "selected": false, "text": "banned", "value": "banned" },
+          { "selected": false, "text": "rate_limited", "value": "rate_limited" },
+          { "selected": false, "text": "timeout", "value": "timeout" },
+          { "selected": false, "text": "network_error", "value": "network_error" },
+          { "selected": false, "text": "parse_error", "value": "parse_error" },
+          { "selected": false, "text": "unexpected", "value": "unexpected" },
+          { "selected": false, "text": "unsupported", "value": "unsupported" }
+        ],
+        "query": "unlocked,restricted,blocked,banned,rate_limited,timeout,network_error,parse_error,unexpected,unsupported",
+        "skipUrlSync": false,
+        "type": "custom"
+      },
+      {
+        "current": { "selected": false, "text": "30", "value": "30" },
+        "description": "探测周期（分钟），对应 config.json 的 interval_minutes。exporter 未暴露该值，所以用 Grafana constant 变量承载；过期阈值 = 2 × interval_m × 60 秒。",
+        "hide": 2,
+        "label": "探测周期(分钟)",
+        "name": "interval_m",
+        "query": "30",
+        "skipUrlSync": false,
+        "type": "constant"
+      }
+    ]
+  },
+  "time": { "from": "now-24h", "to": "now" },
+  "timepicker": { "refresh_intervals": ["30s", "1m", "5m", "15m", "30m", "1h"] },
+  "timezone": "browser",
+  "title": "Media Exporter · 节点解锁总览 Fleet Overview",
+  "uid": "media-exporter-fleet",
+  "version": 1,
+  "weekStart": ""
+}

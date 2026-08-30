@@ -18,6 +18,7 @@ Media Exporter is a lightweight Prometheus exporter that monitors regional avail
 - Automatic CPU architecture and outbound IP country detection.
 - Automatic region selection, manual region selection, AI-augmented mode, and full monitoring mode.
 - Cached monitoring snapshots: Prometheus scrapes never trigger outbound probes.
+- Ready-to-import Grafana dashboards for multi-node operations and single-node status walls.
 - IPv4, IPv6, individual IP, and CIDR allowlists; loopback-only access by default.
 - Hardened systemd service and OpenRC support with a dedicated non-login account.
 - SHA-256 verified release archives with explicit safe upgrades and no unattended automatic updates.
@@ -140,6 +141,15 @@ Prometheus scrapes the last completed monitoring snapshot, so a scrape does not 
 
 For remote targets, multiple servers, Docker networking, firewall and allowlist setup, metric reference, example queries, and alert rules, see the [Prometheus integration guide](docs/prometheus.md).
 
+## Grafana Dashboards
+
+The repository includes two dashboards under [`grafana-dashboard/grafana/`](grafana-dashboard/grafana/):
+
+- Fleet Operations for multi-node status, trends, comparisons, service matrices, failures, egress, and diagnostics.
+- Status Wall for a single-node kiosk view with ten fixed provider-group sections.
+
+They require Media Exporter v0.2.0 or later and a Grafana Prometheus data source. See the [Grafana dashboard guide](docs/grafana.md) for target labels, import steps, variables, metric semantics, IPv6 behavior, upgrade notes, and troubleshooting.
+
 ## Security Model
 
 - Loopback access is always allowed; remote access must be explicitly allowlisted.
@@ -155,6 +165,8 @@ See [SECURITY.md](SECURITY.md) for vulnerability reporting.
 
 - [Prometheus integration](docs/prometheus.md)
 - [Prometheus integration (Simplified Chinese)](docs/prometheus.zh-CN.md)
+- [Grafana dashboards](docs/grafana.md)
+- [Grafana dashboards (Simplified Chinese)](docs/grafana.zh-CN.md)
 - [Server configuration and operations](docs/server.md)
 - [Server guide (Simplified Chinese)](docs/server.zh-CN.md)
 

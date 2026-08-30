@@ -210,6 +210,12 @@ media_exporter_probe_result{
 media_exporter_ip_info{job="media-exporter"} == 1
 ```
 
+## Grafana 仪表盘
+
+仓库在 `grafana-dashboard/grafana/` 下提供可直接导入的节点集群运维仪表盘和单节点状态大屏。仪表盘使用 `probe_group` 表示服务商目录分组，使用 `region_group` 表示节点出口位置，并通过 `up` 获取 job 和节点选项，确保抓取失败的目标仍然可以被选择。
+
+导入步骤、变量、指标口径、IPv6 与 No data 语义以及升级说明请参阅 [Grafana 仪表盘指南](grafana.zh-CN.md)。
+
 ## 告警规则示例
 
 下面是一组偏保守的起始配置。快照过期阈值按默认 30 分钟监测周期设置；如果提高了 `interval_minutes`，应同步增加阈值。

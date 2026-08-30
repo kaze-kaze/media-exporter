@@ -210,6 +210,12 @@ Detected outbound locations:
 media_exporter_ip_info{job="media-exporter"} == 1
 ```
 
+## Grafana Dashboards
+
+Ready-to-import Fleet Operations and Status Wall dashboards are included under `grafana-dashboard/grafana/`. They use `probe_group` for provider catalog grouping, `region_group` for detected egress location, and `up` for job and node discovery so failed targets remain selectable.
+
+See the [Grafana dashboard guide](grafana.md) for import instructions, variables, metric definitions, IPv6 and No data semantics, and upgrade notes.
+
 ## Example Alert Rules
 
 This is a conservative starting point. The stale threshold assumes the default 30-minute monitoring interval; increase it when `interval_minutes` is higher.

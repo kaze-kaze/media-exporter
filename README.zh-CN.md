@@ -18,6 +18,7 @@ Media Exporter 是一个面向 Prometheus 的轻量级流媒体与 AI 服务区�
 - 自动识别处理器架构和服务器出口 IP 地区。
 - 支持自动地区、手动地区、AI 组合和全部监测模式。
 - Prometheus 只读取缓存快照，抓取指标不会触发外部检测。
+- 提供可直接导入的 Grafana 多节点运维仪表盘和单节点状态大屏。
 - 支持 IPv4、IPv6、单 IP 和 CIDR 白名单，默认仅允许本机访问。
 - systemd 安全加固、OpenRC 支持，并使用无登录权限的专用账号运行。
 - 发布包使用 SHA-256 校验，支持手动安全升级，不进行无人值守自动更新。
@@ -140,6 +141,15 @@ Prometheus 每次抓取只读取上一轮完成的监测快照，不会触发新
 
 远程采集、多服务器目标、Docker 网络、防火墙与白名单、指标说明、查询示例和告警规则请参阅[Prometheus 接入指南](docs/prometheus.zh-CN.md)。
 
+## Grafana 仪表盘
+
+仓库在 [`grafana-dashboard/grafana/`](grafana-dashboard/grafana/) 中提供两份仪表盘：
+
+- 节点集群运维仪表盘：多节点状态、趋势、横向比较、服务矩阵、故障、出口信息和采集诊断。
+- 解锁状态大屏：面向单个节点的展示视图，固定包含十个服务商分组区域。
+
+仪表盘要求 Media Exporter v0.2.0 或以上版本，并需要 Grafana Prometheus 数据源。target label、导入步骤、变量、指标口径、IPv6 行为、升级说明和排障方法请参阅 [Grafana 仪表盘指南](docs/grafana.zh-CN.md)。
+
 ## 安全边界
 
 - 始终允许本机访问；远程地址必须显式加入白名单。
@@ -155,6 +165,8 @@ Prometheus 每次抓取只读取上一轮完成的监测快照，不会触发新
 
 - [Prometheus 接入指南](docs/prometheus.zh-CN.md)
 - [Prometheus integration](docs/prometheus.md)
+- [Grafana 仪表盘指南](docs/grafana.zh-CN.md)
+- [Grafana dashboards](docs/grafana.md)
 - [中文服务端配置与运维说明](docs/server.zh-CN.md)
 - [Server configuration and operations](docs/server.md)
 
