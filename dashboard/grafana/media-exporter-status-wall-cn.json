@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "面向单节点的解锁状态大屏，固定显示十个 probe_group 分区。顶部指标采用紧凑布局，解锁率仅按确定性结果计算。建议使用 kiosk 模式：?kiosk&refresh=1m",
+  "description": "面向单节点的解锁状态大屏，仅显示当前节点和所选 IP 族实际产生探针结果的 probe_group。顶部指标采用协调布局，解锁率仅按确定性结果计算。建议使用 kiosk 模式：?kiosk&refresh=1m",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
@@ -99,7 +99,7 @@
       },
       "gridPos": {
         "h": 6,
-        "w": 6,
+        "w": 5,
         "x": 0,
         "y": 3
       },
@@ -227,7 +227,7 @@
       "gridPos": {
         "h": 6,
         "w": 6,
-        "x": 6,
+        "x": 5,
         "y": 3
       },
       "id": 3,
@@ -318,7 +318,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "按 probe_group 的解锁率（服务商目录分组）。某分组不显示说明当前 selection 未包含它。",
+      "description": "按当前节点和所选 IP 族实际参与检测的 probe_group 展示解锁率。",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -368,8 +368,8 @@
       },
       "gridPos": {
         "h": 6,
-        "w": 6,
-        "x": 12,
+        "w": 5,
+        "x": 11,
         "y": 3
       },
       "id": 4,
@@ -439,8 +439,8 @@
       },
       "gridPos": {
         "h": 6,
-        "w": 2,
-        "x": 18,
+        "w": 3,
+        "x": 16,
         "y": 3
       },
       "id": 5,
@@ -459,8 +459,8 @@
         },
         "showPercentChange": false,
         "text": {
-          "titleSize": 13,
-          "valueSize": 34
+          "titleSize": 12,
+          "valueSize": 32
         },
         "textMode": "name",
         "wideLayout": false
@@ -637,8 +637,8 @@
       },
       "gridPos": {
         "h": 6,
-        "w": 4,
-        "x": 20,
+        "w": 5,
+        "x": 19,
         "y": 3
       },
       "id": 6,
@@ -657,8 +657,8 @@
         },
         "showPercentChange": false,
         "text": {
-          "titleSize": 11,
-          "valueSize": 16
+          "titleSize": 12,
+          "valueSize": 17
         },
         "textMode": "value_and_name",
         "wideLayout": false
@@ -706,11 +706,33 @@
       "type": "stat"
     },
     {
+      "gridPos": {
+        "h": 3,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      },
+      "id": 8,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "<div style=\"display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-family:'Roboto Mono',ui-monospace,monospace;font-size:12px;letter-spacing:.04em;opacity:.72;padding:4px 4px;border-top:1px solid rgba(127,127,140,.25)\">\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#73BF69\"></span>解锁</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FADE2A\"></span>受限</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#F2495C\"></span>屏蔽</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#C4162A\"></span>封禁</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FF9830\"></span>限流</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FF780A\"></span>超时</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#B877D9\"></span>网络异常</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#8F3BB8\"></span>解析失败</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#1F60C4\"></span>不支持此 IP 族</span>\n  <span style=\"flex:1\"></span>\n  <span style=\"opacity:.5\">超时、网络异常和解析失败不计入解锁率；技术故障不等于未解锁</span>\n</div>",
+        "mode": "html"
+      },
+      "pluginVersion": "11.3.0",
+      "title": "",
+      "transparent": true,
+      "type": "text"
+    },
+    {
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "每个 probe_group 一块状态网格，面板按 probe_group 变量重复 —— 分区完全由标签驱动，没有任何服务清单。state 被映射为 1..10 的数字码，再由 value mappings 还原成带色文案。空缺（No data）显示「未监控」：该分组未被 selection 选中、首轮未完成，或该 IP 族未参与检测。",
+      "description": "每个当前实际监控的 probe_group 生成一块状态卡片。服务状态由 value mappings 着色；未产生实时指标的分组不会显示。",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -779,13 +801,13 @@
                 "result": {
                   "color": "text",
                   "index": 10,
-                  "text": "未监控"
+                  "text": "暂无结果"
                 }
               },
               "type": "special"
             }
           ],
-          "noValue": "未监控（当前检测模式未包含此分组）",
+          "noValue": "暂无探针结果",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -801,12 +823,12 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
+        "w": 12,
         "x": 0,
-        "y": 9
+        "y": 12
       },
       "id": 7,
-      "maxPerRow": 4,
+      "maxPerRow": 2,
       "options": {
         "colorMode": "background",
         "graphMode": "none",
@@ -822,8 +844,8 @@
         },
         "showPercentChange": false,
         "text": {
-          "titleSize": 11,
-          "valueSize": 17
+          "titleSize": 13,
+          "valueSize": 15
         },
         "textMode": "value_and_name",
         "wideLayout": true
@@ -847,28 +869,6 @@
       ],
       "title": "$probe_group",
       "type": "stat"
-    },
-    {
-      "gridPos": {
-        "h": 3,
-        "w": 24,
-        "x": 0,
-        "y": 21
-      },
-      "id": 8,
-      "options": {
-        "code": {
-          "language": "plaintext",
-          "showLineNumbers": false,
-          "showMiniMap": false
-        },
-        "content": "<div style=\"display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-family:'Roboto Mono',ui-monospace,monospace;font-size:12px;letter-spacing:.04em;opacity:.72;padding:4px 4px;border-top:1px solid rgba(127,127,140,.25)\">\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#73BF69\"></span>解锁</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FADE2A\"></span>受限</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#F2495C\"></span>屏蔽</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#C4162A\"></span>封禁</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FF9830\"></span>限流</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FF780A\"></span>超时</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#B877D9\"></span>网络异常</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#8F3BB8\"></span>解析失败</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#1F60C4\"></span>不支持此 IP 族</span>\n  <span style=\"display:flex;align-items:center;gap:7px;opacity:.6\"><span style=\"width:9px;height:9px;border-radius:2px;border:1px solid currentColor\"></span>未监控</span>\n  <span style=\"flex:1\"></span>\n  <span style=\"opacity:.5\">超时、网络异常和解析失败不计入解锁率；技术故障不等于未解锁</span>\n</div>",
-        "mode": "html"
-      },
-      "pluginVersion": "11.3.0",
-      "title": "",
-      "transparent": true,
-      "type": "text"
     }
   ],
   "preload": false,
@@ -953,83 +953,10 @@
       {
         "current": {
           "selected": true,
-          "text": [
-            "All"
-          ],
-          "value": [
-            "$__all"
-          ]
-        },
-        "description": "固定的服务商目录分组，用于生成十个状态分区。当前 selection 未包含某个分组时，该分区仍保留并显示为“未监控”。这里仅固定分组标识，不包含任何服务清单，也不同于 ip_info 的 region_group。",
-        "hide": 0,
-        "includeAll": true,
-        "label": "服务分组",
-        "multi": true,
-        "name": "probe_group",
-        "options": [
-          {
-            "selected": false,
-            "text": "global",
-            "value": "global"
-          },
-          {
-            "selected": false,
-            "text": "north-america",
-            "value": "north-america"
-          },
-          {
-            "selected": false,
-            "text": "europe",
-            "value": "europe"
-          },
-          {
-            "selected": false,
-            "text": "japan",
-            "value": "japan"
-          },
-          {
-            "selected": false,
-            "text": "korea",
-            "value": "korea"
-          },
-          {
-            "selected": false,
-            "text": "hong-kong",
-            "value": "hong-kong"
-          },
-          {
-            "selected": false,
-            "text": "taiwan",
-            "value": "taiwan"
-          },
-          {
-            "selected": false,
-            "text": "southeast-asia",
-            "value": "southeast-asia"
-          },
-          {
-            "selected": false,
-            "text": "oceania",
-            "value": "oceania"
-          },
-          {
-            "selected": false,
-            "text": "ai",
-            "value": "ai"
-          }
-        ],
-        "query": "global,north-america,europe,japan,korea,hong-kong,taiwan,southeast-asia,oceania,ai",
-        "skipUrlSync": false,
-        "sort": 0,
-        "type": "custom"
-      },
-      {
-        "current": {
-          "selected": true,
           "text": "4",
           "value": "4"
         },
-        "description": "大屏固定单一 IP 族展示。切到 6 时，若该节点 ip_available{ip_version=\"6\"} == 0，各分区会显示「未监控」而不是 0%。",
+        "description": "大屏固定展示单一 IP 族。切到 6 时，若该节点没有对应探针指标，则不会生成分组卡片。",
         "hide": 0,
         "includeAll": false,
         "label": "IP 族",
@@ -1050,6 +977,40 @@
         "query": "4,6",
         "skipUrlSync": false,
         "type": "custom"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "description": "仅从当前节点和所选 IP 族的实时 probe_result 中获取分组。未被该节点监控、当前 IP 族未参与或没有现行指标的分组不会生成空白卡片。",
+        "hide": 0,
+        "includeAll": true,
+        "label": "服务分组",
+        "multi": true,
+        "name": "probe_group",
+        "options": [],
+        "query": {
+          "qryType": 0,
+          "query": "query_result(count by(probe_group) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", ip_version=\"$ip_version_single\"}))",
+          "refId": "probe_group"
+        },
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query",
+        "allValue": ".*",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "query_result(count by(probe_group) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", ip_version=\"$ip_version_single\"}))",
+        "refresh": 2,
+        "regex": "/probe_group=\"([^\"]+)\"/"
       },
       {
         "current": {

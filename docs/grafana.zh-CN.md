@@ -7,7 +7,7 @@ Media Exporter 提供两种可直接导入的 Grafana 仪表盘布局，数据�
 | 仪表盘 | 简体中文 | 英文 | 用途 |
 | --- | --- | --- | --- |
 | 节点集群运维 | [`media-exporter-fleet-ops-cn.json`](../dashboard/grafana/media-exporter-fleet-ops-cn.json) | [`media-exporter-fleet-ops-en.json`](../dashboard/grafana/media-exporter-fleet-ops-en.json) | 多节点总览、趋势、横向比较、按分组拆分的服务矩阵、故障、出口信息和采集诊断 |
-| 解锁状态大屏 | [`media-exporter-status-wall-cn.json`](../dashboard/grafana/media-exporter-status-wall-cn.json) | [`media-exporter-status-wall-en.json`](../dashboard/grafana/media-exporter-status-wall-en.json) | 单节点大屏，固定显示十个服务分组，并提供紧凑的健康状态 |
+| 解锁状态大屏 | [`media-exporter-status-wall-cn.json`](../dashboard/grafana/media-exporter-status-wall-cn.json) | [`media-exporter-status-wall-en.json`](../dashboard/grafana/media-exporter-status-wall-en.json) | 单节点大屏，动态显示当前有指标的服务分组，并提供紧凑的健康状态 |
 
 ## 使用条件
 
@@ -68,7 +68,7 @@ scrape_configs:
 | `datasource` | Grafana Prometheus 数据源 |
 | `job` | Prometheus job，从 `up` 获取 |
 | `instance` | 易读节点名，从 `up` 获取，因此故障目标不会从下拉框消失 |
-| `probe_group` | 服务商目录分组；在集群仪表盘中用于筛选，在状态大屏中作为固定十项重复源 |
+| `probe_group` | 服务商目录分组；在集群仪表盘中用于筛选，在状态大屏中作为动态重复源 |
 | `service` | 服务 ID，仅集群仪表盘提供 |
 | `ip_version` | 聚合面板使用的 IPv4/IPv6 多选筛选 |
 | `ip_version_single` | 矩阵和状态大屏使用的单一 IP 族 |
@@ -95,22 +95,7 @@ scrape_configs:
 
 `probe_group` 表示服务商目录分组；`media_exporter_ip_info` 上的 `region_group` 表示节点检测到的出口位置，两者不可混用。
 
-状态大屏始终生成以下十个分区：
-
-```text
-global
-north-america
-europe
-japan
-korea
-hong-kong
-taiwan
-southeast-asia
-oceania
-ai
-```
-
-未被 selection 选中的分组仍会保留，并显示为“未监控”，而不是从大屏消失。这里仅固定分组枚举，具体服务 ID 仍完全由指标标签驱动。如果 exporter 将来增加新的分组，需要同步更新状态大屏中的 custom 变量。
+状态大屏根据当前节点和所选 IP 族的实时 `media_exporter_probe_result` 动态生成分组卡片。没有现行指标的分组不会生成空白卡片。具体服务 ID 和将来新增的目录分组仍完全由指标标签驱动，因此不需要在仪表盘 JSON 中维护固定分组或服务清单。
 
 ## No data 与 IPv6
 
@@ -123,7 +108,7 @@ ai
 | IPv6 `state="unsupported"` | IPv6 出口存在，但该服务探针不支持 IPv6 |
 | IPv6 不支持数量为 0 | IPv6 已参与检测，且当前筛选的服务都支持 IPv6 |
 | `ip_info` 缺失 | 首轮未完成，或出口地理识别失败 |
-| 分组结果缺失 | selection 未选择该分组、IP 族未参与，或当前筛选下没有确定性结果 |
+| 分组卡片缺失 | 当前节点和所选 IP 族没有该分组的现行 `media_exporter_probe_result` series |
 
 仪表盘不会把这些语义不同的状态统一转换成数值 0。
 

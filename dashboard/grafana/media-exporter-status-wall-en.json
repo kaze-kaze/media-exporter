@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Single-node status wall with ten fixed probe_group sections. The top strip uses a compact layout and unlock rate includes definitive results only. Recommended kiosk URL: ?kiosk&refresh=1m",
+  "description": "Single-node status wall showing only probe_group values with current results for the selected instance and IP family. The top strip uses a balanced layout and unlock rate includes definitive results only. Recommended kiosk URL: ?kiosk&refresh=1m",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
@@ -99,7 +99,7 @@
       },
       "gridPos": {
         "h": 6,
-        "w": 6,
+        "w": 5,
         "x": 0,
         "y": 3
       },
@@ -227,7 +227,7 @@
       "gridPos": {
         "h": 6,
         "w": 6,
-        "x": 6,
+        "x": 5,
         "y": 3
       },
       "id": 3,
@@ -318,7 +318,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Unlock rate by provider-catalog probe_group. Groups without current results remain represented by the fixed status sections below.",
+      "description": "Unlock rate for probe_group values currently monitored by the selected instance and IP family.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -368,8 +368,8 @@
       },
       "gridPos": {
         "h": 6,
-        "w": 6,
-        "x": 12,
+        "w": 5,
+        "x": 11,
         "y": 3
       },
       "id": 4,
@@ -439,8 +439,8 @@
       },
       "gridPos": {
         "h": 6,
-        "w": 2,
-        "x": 18,
+        "w": 3,
+        "x": 16,
         "y": 3
       },
       "id": 5,
@@ -459,8 +459,8 @@
         },
         "showPercentChange": false,
         "text": {
-          "titleSize": 13,
-          "valueSize": 34
+          "titleSize": 12,
+          "valueSize": 32
         },
         "textMode": "name",
         "wideLayout": false
@@ -637,8 +637,8 @@
       },
       "gridPos": {
         "h": 6,
-        "w": 4,
-        "x": 20,
+        "w": 5,
+        "x": 19,
         "y": 3
       },
       "id": 6,
@@ -657,8 +657,8 @@
         },
         "showPercentChange": false,
         "text": {
-          "titleSize": 11,
-          "valueSize": 16
+          "titleSize": 12,
+          "valueSize": 17
         },
         "textMode": "value_and_name",
         "wideLayout": false
@@ -706,11 +706,33 @@
       "type": "stat"
     },
     {
+      "gridPos": {
+        "h": 3,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      },
+      "id": 8,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "<div style=\"display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-family:'Roboto Mono',ui-monospace,monospace;font-size:12px;letter-spacing:.04em;opacity:.72;padding:4px 4px;border-top:1px solid rgba(127,127,140,.25)\">\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#73BF69\"></span>Unlocked</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FADE2A\"></span>Restricted</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#F2495C\"></span>Blocked</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#C4162A\"></span>Banned</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FF9830\"></span>Rate limited</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FF780A\"></span>Timeout</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#B877D9\"></span>Network error</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#8F3BB8\"></span>Parse error</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#1F60C4\"></span>Unsupported IP family</span>\n  <span style=\"flex:1\"></span>\n  <span style=\"opacity:.5\">Timeout, network, and parse errors are excluded from unlock rate; technical failure does not mean locked</span>\n</div>",
+        "mode": "html"
+      },
+      "pluginVersion": "11.3.0",
+      "title": "",
+      "transparent": true,
+      "type": "text"
+    },
+    {
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "One repeated status card per fixed provider group. Raw states are encoded as values and restored through mappings; missing data is shown as Not monitored.",
+      "description": "One status card is repeated for each currently monitored probe_group. Service states are colored through value mappings; groups without current series are not shown.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -779,13 +801,13 @@
                 "result": {
                   "color": "text",
                   "index": 10,
-                  "text": "Not monitored"
+                  "text": "No current result"
                 }
               },
               "type": "special"
             }
           ],
-          "noValue": "Not monitored (group not selected)",
+          "noValue": "No current probe result",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -801,12 +823,12 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
+        "w": 12,
         "x": 0,
-        "y": 9
+        "y": 12
       },
       "id": 7,
-      "maxPerRow": 4,
+      "maxPerRow": 2,
       "options": {
         "colorMode": "background",
         "graphMode": "none",
@@ -822,8 +844,8 @@
         },
         "showPercentChange": false,
         "text": {
-          "titleSize": 11,
-          "valueSize": 17
+          "titleSize": 13,
+          "valueSize": 15
         },
         "textMode": "value_and_name",
         "wideLayout": true
@@ -847,28 +869,6 @@
       ],
       "title": "$probe_group",
       "type": "stat"
-    },
-    {
-      "gridPos": {
-        "h": 3,
-        "w": 24,
-        "x": 0,
-        "y": 21
-      },
-      "id": 8,
-      "options": {
-        "code": {
-          "language": "plaintext",
-          "showLineNumbers": false,
-          "showMiniMap": false
-        },
-        "content": "<div style=\"display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-family:'Roboto Mono',ui-monospace,monospace;font-size:12px;letter-spacing:.04em;opacity:.72;padding:4px 4px;border-top:1px solid rgba(127,127,140,.25)\">\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#73BF69\"></span>Unlocked</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FADE2A\"></span>Restricted</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#F2495C\"></span>Blocked</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#C4162A\"></span>Banned</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FF9830\"></span>Rate limited</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FF780A\"></span>Timeout</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#B877D9\"></span>Network error</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#8F3BB8\"></span>Parse error</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#1F60C4\"></span>Unsupported IP family</span>\n  <span style=\"display:flex;align-items:center;gap:7px;opacity:.6\"><span style=\"width:9px;height:9px;border-radius:2px;border:1px solid currentColor\"></span>Not monitored</span>\n  <span style=\"flex:1\"></span>\n  <span style=\"opacity:.5\">Timeout, network, and parse errors are excluded from unlock rate; technical failure does not mean locked</span>\n</div>",
-        "mode": "html"
-      },
-      "pluginVersion": "11.3.0",
-      "title": "",
-      "transparent": true,
-      "type": "text"
     }
   ],
   "preload": false,
@@ -954,83 +954,10 @@
       {
         "current": {
           "selected": true,
-          "text": [
-            "All"
-          ],
-          "value": [
-            "$__all"
-          ]
-        },
-        "description": "Fixed provider-catalog groups that drive the ten repeated status sections. A group remains visible as Not monitored when the current selection does not include it. This variable contains group identifiers only, never a hard-coded service list, and is unrelated to ip_info region_group.",
-        "hide": 0,
-        "includeAll": true,
-        "label": "Provider group",
-        "multi": true,
-        "name": "probe_group",
-        "options": [
-          {
-            "selected": false,
-            "text": "global",
-            "value": "global"
-          },
-          {
-            "selected": false,
-            "text": "north-america",
-            "value": "north-america"
-          },
-          {
-            "selected": false,
-            "text": "europe",
-            "value": "europe"
-          },
-          {
-            "selected": false,
-            "text": "japan",
-            "value": "japan"
-          },
-          {
-            "selected": false,
-            "text": "korea",
-            "value": "korea"
-          },
-          {
-            "selected": false,
-            "text": "hong-kong",
-            "value": "hong-kong"
-          },
-          {
-            "selected": false,
-            "text": "taiwan",
-            "value": "taiwan"
-          },
-          {
-            "selected": false,
-            "text": "southeast-asia",
-            "value": "southeast-asia"
-          },
-          {
-            "selected": false,
-            "text": "oceania",
-            "value": "oceania"
-          },
-          {
-            "selected": false,
-            "text": "ai",
-            "value": "ai"
-          }
-        ],
-        "query": "global,north-america,europe,japan,korea,hong-kong,taiwan,southeast-asia,oceania,ai",
-        "skipUrlSync": false,
-        "sort": 0,
-        "type": "custom"
-      },
-      {
-        "current": {
-          "selected": true,
           "text": "4",
           "value": "4"
         },
-        "description": "Single IP family shown by the wall. When IPv6 egress is unavailable, IPv6 sections show Not monitored rather than zero percent.",
+        "description": "Single IP family shown by the wall. When the node has no probe series for that family, no group cards are created.",
         "hide": 0,
         "includeAll": false,
         "label": "IP family",
@@ -1051,6 +978,40 @@
         "query": "4,6",
         "skipUrlSync": false,
         "type": "custom"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "description": "Groups are derived only from current probe_result series for the selected instance and IP family. Groups not monitored by the node, absent for the selected IP family, or without current series do not create empty cards.",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Provider group",
+        "multi": true,
+        "name": "probe_group",
+        "options": [],
+        "query": {
+          "qryType": 0,
+          "query": "query_result(count by(probe_group) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", ip_version=\"$ip_version_single\"}))",
+          "refId": "probe_group"
+        },
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query",
+        "allValue": ".*",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "query_result(count by(probe_group) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", ip_version=\"$ip_version_single\"}))",
+        "refresh": 2,
+        "regex": "/probe_group=\"([^\"]+)\"/"
       },
       {
         "current": {

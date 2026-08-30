@@ -7,7 +7,7 @@ Media Exporter includes two ready-to-import Grafana dashboard layouts backed by 
 | Dashboard | English | Simplified Chinese | Purpose |
 | --- | --- | --- | --- |
 | Fleet Operations | [`media-exporter-fleet-ops-en.json`](../dashboard/grafana/media-exporter-fleet-ops-en.json) | [`media-exporter-fleet-ops-cn.json`](../dashboard/grafana/media-exporter-fleet-ops-cn.json) | Multi-node summary, trends, comparisons, grouped service matrices, failures, egress information, and collection diagnostics |
-| Status Wall | [`media-exporter-status-wall-en.json`](../dashboard/grafana/media-exporter-status-wall-en.json) | [`media-exporter-status-wall-cn.json`](../dashboard/grafana/media-exporter-status-wall-cn.json) | Single-node kiosk view with ten fixed service-group sections and compact health context |
+| Status Wall | [`media-exporter-status-wall-en.json`](../dashboard/grafana/media-exporter-status-wall-en.json) | [`media-exporter-status-wall-cn.json`](../dashboard/grafana/media-exporter-status-wall-cn.json) | Single-node kiosk view with dynamically repeated service-group cards and compact health context |
 
 ## Requirements
 
@@ -68,7 +68,7 @@ The two languages can therefore coexist. Importing a later copy with the same UI
 | `datasource` | Grafana Prometheus data source |
 | `job` | Prometheus job, discovered from `up` |
 | `instance` | Readable node name, discovered from `up` so failed targets remain selectable |
-| `probe_group` | Provider catalog group; a filter in Fleet Operations and a fixed ten-value repeat source in Status Wall |
+| `probe_group` | Provider catalog group; a filter in Fleet Operations and a dynamic repeat source in Status Wall |
 | `service` | Provider service ID, available in Fleet Operations |
 | `ip_version` | Multi-select IPv4/IPv6 filter for aggregate panels |
 | `ip_version_single` | Single IP family for matrices and the status wall |
@@ -95,22 +95,7 @@ The Fleet Operations headline unlock rate is weighted by definitive probe result
 
 `probe_group` describes the provider catalog group. It is different from `region_group` on `media_exporter_ip_info`, which describes the detected outbound location.
 
-The Status Wall always creates these ten sections:
-
-```text
-global
-north-america
-europe
-japan
-korea
-hong-kong
-taiwan
-southeast-asia
-oceania
-ai
-```
-
-An unselected group stays visible as **Not monitored** instead of disappearing. The list contains groups only; individual service IDs remain entirely label-driven. Add a new value to the Status Wall custom variable if the exporter catalog gains another group.
+Status Wall derives its repeated cards from the current `media_exporter_probe_result` series for the selected instance and IP family. A group without a current series does not create an empty card. Individual service IDs and future catalog groups remain label-driven, so the dashboard JSON does not need a hard-coded group or service list.
 
 ## No Data and IPv6
 
@@ -123,7 +108,7 @@ An unselected group stays visible as **Not monitored** instead of disappearing. 
 | IPv6 `state="unsupported"` | IPv6 exists, but that provider probe does not support it |
 | Zero unsupported probes | IPv6 participated and every selected provider supports it |
 | Missing `ip_info` | The first cycle is incomplete or outbound geolocation failed |
-| Missing group result | Selection excluded the group, the IP family did not participate, or no definitive result exists under the current filters |
+| Missing group card | The selected instance and IP family have no current `media_exporter_probe_result` series for that group |
 
 The dashboards avoid converting these distinct states into a generic numeric zero.
 
