@@ -121,6 +121,8 @@ Prometheus 位于另一台服务器时，只把它的 IP 或 CIDR 加入 `allowl
 
 `listen` 和 `allowlist` 是两层独立控制：`listen` 决定哪些网卡接受 TCP 连接，`allowlist` 决定哪些来源地址能获得正常响应而不是 HTTP 403。Prometheus 位于本机时，绑定 `127.0.0.1` 可以让套接字完全不暴露到网络。
 
+多目标配置、Docker 网络、验证查询、完整指标表、告警规则和故障排查请参阅[Prometheus 接入指南](prometheus.zh-CN.md)。
+
 ## 结果状态
 
 | 状态 | 含义 |

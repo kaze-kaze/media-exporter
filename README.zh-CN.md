@@ -8,7 +8,7 @@
 
 Media Exporter 是一个面向 Prometheus 的轻量级流媒体与 AI 服务区域可用性监测器。服务端使用 Go 标准库实现，以静态 Linux 单文件程序发布，并采用 MIT License 开源。
 
-> Exporter 服务端已经可用。Prometheus 部署教程与 Grafana 面板将在后续里程碑中补充。
+> Media Exporter 原生输出 Prometheus 兼容指标，无需额外部署适配器、Pushgateway 或自定义采集器。
 
 ## 核心特点
 
@@ -123,6 +123,23 @@ cp config.example.json config.json
 - `/-/healthy`：进程健康检查。
 - `/-/ready`：首轮监测完成后返回成功。
 
+## Prometheus 快速接入
+
+在 `prometheus.yml` 中把 Media Exporter 添加为普通抓取目标：
+
+```yaml
+scrape_configs:
+  - job_name: media-exporter
+    scrape_interval: 1m
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ["127.0.0.1:9111"]
+```
+
+Prometheus 每次抓取只读取上一轮完成的监测快照，不会触发新的服务商请求。重新加载 Prometheus 后查询 `up{job="media-exporter"}`，结果为 `1` 即表示采集正常。
+
+远程采集、多服务器目标、Docker 网络、防火墙与白名单、指标说明、查询示例和告警规则请参阅[Prometheus 接入指南](docs/prometheus.zh-CN.md)。
+
 ## 安全边界
 
 - 始终允许本机访问；远程地址必须显式加入白名单。
@@ -136,10 +153,10 @@ cp config.example.json config.json
 
 ## 文档
 
+- [Prometheus 接入指南](docs/prometheus.zh-CN.md)
+- [Prometheus integration](docs/prometheus.md)
 - [中文服务端配置与运维说明](docs/server.zh-CN.md)
 - [Server configuration and operations](docs/server.md)
-
-Prometheus 部署教程和 Grafana 面板将在服务端接口稳定后补充。
 
 ## 开发验证
 

@@ -121,6 +121,8 @@ For a remote Prometheus server, add only its IP or CIDR to `allowlist` and open 
 
 `listen` and `allowlist` are independent layers: `listen` decides which interfaces accept a TCP connection, `allowlist` decides which source addresses receive a response instead of HTTP 403. Binding `127.0.0.1` when Prometheus is local removes the socket from the network entirely.
 
+See the [Prometheus integration guide](prometheus.md) for multi-target configuration, Docker networking, validation queries, the complete metric reference, alert rules, and troubleshooting.
+
 ## Result States
 
 | State | Meaning |

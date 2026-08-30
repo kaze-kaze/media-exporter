@@ -8,7 +8,7 @@ English | [Simplified Chinese](README.zh-CN.md)
 
 Media Exporter is a lightweight Prometheus exporter that monitors regional availability for streaming and AI services. It is implemented with the Go standard library and distributed as a static, single-file Linux binary under the MIT License.
 
-> The exporter is ready for use. The Prometheus deployment guide and Grafana dashboard are planned for a later milestone.
+> Media Exporter exposes Prometheus-compatible metrics directly. No adapter, Pushgateway, or custom collector is required.
 
 ## Highlights
 
@@ -123,6 +123,23 @@ cp config.example.json config.json
 - `/-/healthy` — process health check.
 - `/-/ready` — returns success after the first monitoring cycle completes.
 
+## Prometheus Quick Start
+
+Add Media Exporter as a regular scrape target in `prometheus.yml`:
+
+```yaml
+scrape_configs:
+  - job_name: media-exporter
+    scrape_interval: 1m
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ["127.0.0.1:9111"]
+```
+
+Prometheus scrapes the last completed monitoring snapshot, so a scrape does not trigger new provider requests. Query `up{job="media-exporter"}` after reloading Prometheus; a value of `1` confirms that collection is working.
+
+For remote targets, multiple servers, Docker networking, firewall and allowlist setup, metric reference, example queries, and alert rules, see the [Prometheus integration guide](docs/prometheus.md).
+
 ## Security Model
 
 - Loopback access is always allowed; remote access must be explicitly allowlisted.
@@ -136,10 +153,10 @@ See [SECURITY.md](SECURITY.md) for vulnerability reporting.
 
 ## Documentation
 
+- [Prometheus integration](docs/prometheus.md)
+- [Prometheus integration (Simplified Chinese)](docs/prometheus.zh-CN.md)
 - [Server configuration and operations](docs/server.md)
 - [Server guide (Simplified Chinese)](docs/server.zh-CN.md)
-
-The Prometheus deployment guide and Grafana dashboard will be added after the server interface is stable.
 
 ## Development
 
