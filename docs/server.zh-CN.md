@@ -8,7 +8,7 @@
 
 1. 下载与当前架构匹配的发布包并校验 SHA-256。
 2. 创建无登录权限的 `media-exporter` 专用账号。
-3. 安装程序和配置文件；升级时保留上一份程序和带时间戳的配置备份。
+3. 安装程序和配置文件；如果已经存在服务定义，安装模式会停止并提示改用 `upgrade`。
 4. 写入 systemd 或 OpenRC 服务并设置开机自启。
 5. 启动服务并访问本机健康检查；失败时打印服务状态和最近日志。
 
@@ -18,6 +18,41 @@
 - 配置：`/opt/media-exporter/config.json`
 - systemd：`/etc/systemd/system/media-exporter.service`
 - OpenRC：`/etc/init.d/media-exporter`
+
+## 升级与卸载
+
+升级使用同一个 `install.sh`：
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) upgrade
+```
+
+升级流程会从现有 systemd 或 OpenRC 服务定义中读取实际安装目录，然后：
+
+1. 下载与当前架构匹配的发布包并校验 SHA-256。
+2. 按语义版本比较当前版本与目标版本；只允许升级到更高版本，相同版本跳过，较低版本拒绝。
+3. 使用新程序校验现有 `config.json`，不兼容时在替换前终止。
+4. 将当前程序保存为 `media-exporter.previous`，再原子替换主程序；配置文件不会被改写。
+5. 重启并检查服务；失败时自动恢复上一版本并再次启动。
+
+指定版本时设置完整的 Release 标签，例如：
+
+```bash
+MEDIA_EXPORTER_VERSION=v1.2.3 \
+  bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) upgrade
+```
+
+默认卸载会移除服务定义、开机自启和程序，但保留配置、配置备份与专用服务账号：
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) uninstall
+```
+
+彻底卸载会另外删除整个安装目录、OpenRC 日志和专用服务账号，并要求输入 `PURGE` 确认：
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) uninstall --purge
+```
 
 ## 配置字段
 

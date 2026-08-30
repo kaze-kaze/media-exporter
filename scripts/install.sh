@@ -4,6 +4,8 @@ umask 027
 
 SERVICE_NAME="media-exporter"
 SERVICE_USER="media-exporter"
+SYSTEMD_SERVICE_FILE="/etc/systemd/system/media-exporter.service"
+OPENRC_SERVICE_FILE="/etc/init.d/media-exporter"
 UI_LANG="en"
 REPOSITORY="${MEDIA_EXPORTER_REPOSITORY:-kaze-kaze/media-exporter}"
 RELEASE_VERSION="${MEDIA_EXPORTER_VERSION:-latest}"
@@ -11,6 +13,9 @@ LOCAL_BINARY="${MEDIA_EXPORTER_BINARY:-}"
 SOURCE_DIR="${MEDIA_EXPORTER_SOURCE_DIR:-}"
 SELF_COPY="${MEDIA_EXPORTER_SELF_COPY:-}"
 TEMP_DIR=""
+ACTION="install"
+PURGE="false"
+HEALTH_BASE_URL=""
 
 SCRIPT_DIR="$(
     unset CDPATH
@@ -33,9 +38,55 @@ cleanup() {
 trap cleanup EXIT
 
 fail_bilingual() {
-    printf '安装失败：%s\nInstallation failed: %s\n' "$1" "$2" >&2
+    if [[ "${ACTION}" == "install" ]]; then
+        printf '安装失败：%s\nInstallation failed: %s\n' "$1" "$2" >&2
+    else
+        printf '操作失败：%s\nOperation failed: %s\n' "$1" "$2" >&2
+    fi
     exit 1
 }
+
+usage() {
+    cat <<'EOF'
+Usage:
+  bash install.sh
+  bash install.sh upgrade
+  bash install.sh uninstall [--purge]
+
+Commands:
+  upgrade      Upgrade only to a newer semantic version and preserve config.json.
+  uninstall    Remove the service and binary; preserve config.json by default.
+  --purge      With uninstall, also delete configuration, backups, the OpenRC log, and the service account.
+
+用法：
+  bash install.sh                 安装
+  bash install.sh upgrade         仅升级到更高版本并保留配置
+  bash install.sh uninstall       卸载程序并保留配置
+  bash install.sh uninstall --purge  彻底删除配置、备份、OpenRC 日志和服务账号
+EOF
+}
+
+parse_action() {
+    if (( $# == 0 )); then
+        return
+    fi
+    case "$1" in
+        install) ACTION="install" ;;
+        upgrade|--upgrade) ACTION="upgrade" ;;
+        uninstall|--uninstall) ACTION="uninstall" ;;
+        help|-h|--help) usage; exit 0 ;;
+        *) fail_bilingual "未知命令：$1" "unknown command: $1" ;;
+    esac
+    shift
+
+    if [[ "${ACTION}" == "uninstall" && ${1:-} == "--purge" ]]; then
+        PURGE="true"
+        shift
+    fi
+    (( $# == 0 )) || fail_bilingual "存在未知参数：$1" "unknown argument: $1"
+}
+
+parse_action "$@"
 
 if (( EUID != 0 )); then
     command -v sudo >/dev/null 2>&1 || fail_bilingual "需要 root 权限，且未找到 sudo" "root access is required and sudo was not found"
@@ -60,8 +111,16 @@ say() {
 }
 
 die() {
-    say "Installation failed: $1" "安装失败：$2" >&2
+    if [[ "${ACTION}" == "install" ]]; then
+        say "Installation failed: $1" "安装失败：$2" >&2
+    else
+        say "Operation failed: $1" "操作失败：$2" >&2
+    fi
     exit 1
+}
+
+warn() {
+    say "Warning: $1" "警告：$2" >&2
 }
 
 ask() {
@@ -254,10 +313,11 @@ render_template() {
 
 local_health() {
     local path="$1"
+    local base_url="${HEALTH_BASE_URL:-http://127.0.0.1:${PORT}}"
     if command -v curl >/dev/null 2>&1; then
-        curl --noproxy '*' --fail --silent --show-error --max-time 2 "http://127.0.0.1:${PORT}${path}" >/dev/null
+        curl --noproxy '*' --fail --silent --show-error --max-time 2 "${base_url}${path}" >/dev/null
     else
-        no_proxy='*' wget -q -T 2 -O /dev/null "http://127.0.0.1:${PORT}${path}"
+        no_proxy='*' wget -q -T 2 -O /dev/null "${base_url}${path}"
     fi
 }
 
@@ -273,15 +333,412 @@ show_failure_details() {
     fi
 }
 
+valid_install_dir() {
+    local path="$1"
+    [[ "${path}" =~ ^/[A-Za-z0-9._/-]+$ && "${path}" != "/" && "/${path#/}/" != *"/../"* ]]
+}
+
+safe_purge_dir() {
+    local path="$1"
+    valid_install_dir "${path}" || return 1
+    [[ ! -L "${path}" ]] || return 1
+    case "${path}" in
+        /bin|/boot|/dev|/etc|/home|/lib|/lib32|/lib64|/media|/mnt|/opt|/proc|/root|/run|/sbin|/srv|/sys|/tmp|/usr|/usr/local|/var|/var/lib|/var/log|/var/tmp) return 1 ;;
+    esac
+    return 0
+}
+
+read_config_string() {
+    local key="$1"
+    local config_path="${INSTALL_DIR}/config.json"
+    [[ -r "${config_path}" ]] || return 0
+    sed -n "s/^[[:space:]]*\"${key}\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "${config_path}" | awk 'NR == 1 {print; exit}'
+}
+
+binary_version() {
+    local output version
+    output="$("$1" --version 2>/dev/null)" || return 1
+    [[ "${output}" == "media-exporter "* ]] || return 1
+    version="${output#media-exporter }"
+    version="${version%% *}"
+    [[ -n "${version}" ]] || return 1
+    printf '%s' "${version#v}"
+}
+
+semver_compare() {
+    local LC_ALL=C
+    local left="${1#v}" right="${2#v}"
+    local left_core right_core left_pre="" right_pre=""
+    local left_id right_id
+    local -a left_core_parts right_core_parts left_pre_parts right_pre_parts
+    local index limit left_number right_number
+
+    left="${left%%+*}"
+    right="${right%%+*}"
+    [[ "${left}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || return 2
+    [[ "${right}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || return 2
+
+    left_core="${left%%-*}"
+    right_core="${right%%-*}"
+    [[ "${left}" != *-* ]] || left_pre="${left#*-}"
+    [[ "${right}" != *-* ]] || right_pre="${right#*-}"
+    IFS='.' read -r -a left_core_parts <<< "${left_core}"
+    IFS='.' read -r -a right_core_parts <<< "${right_core}"
+
+    for index in 0 1 2; do
+        [[ "${left_core_parts[index]}" == "0" || "${left_core_parts[index]}" != 0* ]] || return 2
+        [[ "${right_core_parts[index]}" == "0" || "${right_core_parts[index]}" != 0* ]] || return 2
+        left_number=$((10#${left_core_parts[index]}))
+        right_number=$((10#${right_core_parts[index]}))
+        if (( left_number < right_number )); then
+            printf '%s' '-1'
+            return 0
+        fi
+        if (( left_number > right_number )); then
+            printf '%s' '1'
+            return 0
+        fi
+    done
+
+    if [[ -z "${left_pre}" && -z "${right_pre}" ]]; then
+        printf '%s' '0'
+        return 0
+    fi
+    if [[ -z "${left_pre}" ]]; then
+        printf '%s' '1'
+        return 0
+    fi
+    if [[ -z "${right_pre}" ]]; then
+        printf '%s' '-1'
+        return 0
+    fi
+
+    IFS='.' read -r -a left_pre_parts <<< "${left_pre}"
+    IFS='.' read -r -a right_pre_parts <<< "${right_pre}"
+    limit=${#left_pre_parts[@]}
+    (( ${#right_pre_parts[@]} >= limit )) || limit=${#right_pre_parts[@]}
+    for (( index = 0; index < limit; index++ )); do
+        left_id="${left_pre_parts[index]:-}"
+        right_id="${right_pre_parts[index]:-}"
+        [[ -n "${left_id}" && -n "${right_id}" ]] || return 2
+        if [[ "${left_id}" =~ ^[0-9]+$ && "${left_id}" != "0" && "${left_id}" == 0* ]]; then
+            return 2
+        fi
+        if [[ "${right_id}" =~ ^[0-9]+$ && "${right_id}" != "0" && "${right_id}" == 0* ]]; then
+            return 2
+        fi
+        [[ "${left_id}" == "${right_id}" ]] && continue
+        if [[ "${left_id}" =~ ^[0-9]+$ && "${right_id}" =~ ^[0-9]+$ ]]; then
+            left_number=$((10#${left_id}))
+            right_number=$((10#${right_id}))
+            if (( left_number < right_number )); then
+                printf '%s' '-1'
+            else
+                printf '%s' '1'
+            fi
+            return 0
+        fi
+        if [[ "${left_id}" =~ ^[0-9]+$ ]]; then
+            printf '%s' '-1'
+            return 0
+        fi
+        if [[ "${right_id}" =~ ^[0-9]+$ ]]; then
+            printf '%s' '1'
+            return 0
+        fi
+        if [[ "${left_id}" < "${right_id}" ]]; then
+            printf '%s' '-1'
+        else
+            printf '%s' '1'
+        fi
+        return 0
+    done
+
+    if (( ${#left_pre_parts[@]} < ${#right_pre_parts[@]} )); then
+        printf '%s' '-1'
+    elif (( ${#left_pre_parts[@]} > ${#right_pre_parts[@]} )); then
+        printf '%s' '1'
+    else
+        printf '%s' '0'
+    fi
+}
+
+detect_installed_directory() {
+    local binary_path installed_language
+    if [[ "${SERVICE_MANAGER}" == "systemd" ]]; then
+        [[ -f "${SYSTEMD_SERVICE_FILE}" ]] || die "Media Exporter is not installed" "未发现 Media Exporter 的 systemd 服务"
+        binary_path="$(awk -F= '$1 == "ExecStart" {value=$2; sub(/[[:space:]].*$/, "", value); print value; exit}' "${SYSTEMD_SERVICE_FILE}")"
+    else
+        [[ -f "${OPENRC_SERVICE_FILE}" ]] || die "Media Exporter is not installed" "未发现 Media Exporter 的 OpenRC 服务"
+        binary_path="$(awk -F'"' '$1 == "command=" {print $2; exit}' "${OPENRC_SERVICE_FILE}")"
+    fi
+    [[ "${binary_path}" == */media-exporter ]] || die "the service definition has an invalid executable path" "服务定义中的程序路径无效"
+    INSTALL_DIR="${binary_path%/media-exporter}"
+    valid_install_dir "${INSTALL_DIR}" || die "the installation directory is unsafe" "安装目录不安全，已拒绝继续操作"
+
+    installed_language="$(read_config_string language)"
+    if [[ "${installed_language}" == "zh" ]]; then
+        UI_LANG="zh"
+    fi
+}
+
+prepare_payload() {
+    local archive_name release_base expected_hash actual_hash
+    TEMP_DIR="$(mktemp -d /tmp/media-exporter.XXXXXX)" || die "could not create a temporary directory" "无法创建临时目录"
+    PAYLOAD_DIR=""
+
+    if [[ -n "${LOCAL_BINARY}" ]]; then
+        [[ -f "${LOCAL_BINARY}" ]] || die "MEDIA_EXPORTER_BINARY does not point to a file" "MEDIA_EXPORTER_BINARY 指定的文件不存在"
+        BINARY_SOURCE="${TEMP_DIR}/media-exporter-local"
+        cp -- "${LOCAL_BINARY}" "${BINARY_SOURCE}"
+        [[ -n "${SOURCE_DIR}" ]] || die "MEDIA_EXPORTER_SOURCE_DIR is required for a local binary install" "本地二进制安装需要 MEDIA_EXPORTER_SOURCE_DIR"
+        PAYLOAD_DIR="${SOURCE_DIR}"
+    else
+        [[ "${REPOSITORY}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "invalid repository name" "仓库名称无效"
+        [[ "${RELEASE_VERSION}" == "latest" || "${RELEASE_VERSION}" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid release version" "发布版本格式无效"
+        archive_name="media-exporter_linux_${ASSET_ARCH}.tar.gz"
+        if [[ "${RELEASE_VERSION}" == "latest" ]]; then
+            release_base="https://github.com/${REPOSITORY}/releases/latest/download"
+        else
+            release_base="https://github.com/${REPOSITORY}/releases/download/${RELEASE_VERSION}"
+        fi
+        say "Downloading and verifying the release..." "正在下载并校验发布包……"
+        download_file "${release_base}/checksums.txt" "${TEMP_DIR}/checksums.txt" || die "could not download checksums" "无法下载校验文件"
+        download_file "${release_base}/${archive_name}" "${TEMP_DIR}/${archive_name}" || die "could not download the release archive" "无法下载发布包"
+        expected_hash="$(awk -v file="${archive_name}" '$2 == file {print $1; exit}' "${TEMP_DIR}/checksums.txt")"
+        [[ "${expected_hash}" =~ ^[0-9a-fA-F]{64}$ ]] || die "the archive checksum is missing" "发布包校验值缺失"
+        actual_hash="$(sha256_file "${TEMP_DIR}/${archive_name}" || true)"
+        [[ -n "${actual_hash}" ]] || die "no SHA-256 tool was found" "未找到 SHA-256 校验工具"
+        [[ "${actual_hash,,}" == "${expected_hash,,}" ]] || die "SHA-256 verification failed" "SHA-256 校验失败"
+        tar -xzf "${TEMP_DIR}/${archive_name}" -C "${TEMP_DIR}"
+        PAYLOAD_DIR="${TEMP_DIR}/media-exporter"
+        BINARY_SOURCE="${PAYLOAD_DIR}/media-exporter"
+    fi
+
+    [[ -f "${BINARY_SOURCE}" ]] || die "the media-exporter binary is missing" "未找到 media-exporter 主程序"
+    SYSTEMD_TEMPLATE="${PAYLOAD_DIR}/packaging/systemd/media-exporter.service.in"
+    OPENRC_TEMPLATE="${PAYLOAD_DIR}/packaging/openrc/media-exporter.in"
+    [[ -f "${SYSTEMD_TEMPLATE}" && -f "${OPENRC_TEMPLATE}" ]] || die "service templates are missing" "服务模板缺失"
+    chmod 0755 "${BINARY_SOURCE}"
+    "${BINARY_SOURCE}" --version >/dev/null || die "the downloaded binary cannot run on this system" "下载的程序无法在当前系统运行"
+}
+
+configure_upgrade_health() {
+    local listen port
+    listen="$(read_config_string listen)"
+    HEALTH_BASE_URL=""
+    case "${listen}" in
+        :*)
+            port="${listen#:}"
+            HEALTH_BASE_URL="http://127.0.0.1:${port}"
+            ;;
+        0.0.0.0:*)
+            port="${listen#0.0.0.0:}"
+            HEALTH_BASE_URL="http://127.0.0.1:${port}"
+            ;;
+        "[::]:"*)
+            port="${listen#"[::]:"}"
+            HEALTH_BASE_URL="http://[::1]:${port}"
+            ;;
+        127.0.0.1:*|localhost:*|"[::1]:"*)
+            HEALTH_BASE_URL="http://${listen}"
+            ;;
+    esac
+}
+
+service_is_active() {
+    if [[ "${SERVICE_MANAGER}" == "systemd" ]]; then
+        systemctl is-active --quiet "${SERVICE_NAME}"
+    else
+        rc-service "${SERVICE_NAME}" status >/dev/null 2>&1
+    fi
+}
+
+restart_installed_service() {
+    if [[ "${SERVICE_MANAGER}" == "systemd" ]]; then
+        systemctl restart "${SERVICE_NAME}"
+    else
+        rc-service "${SERVICE_NAME}" restart
+    fi
+}
+
+wait_for_installed_service() {
+    if [[ -n "${HEALTH_BASE_URL}" ]]; then
+        for _ in {1..30}; do
+            if service_is_active && local_health "/-/healthy"; then
+                return 0
+            fi
+            sleep 1
+        done
+        return 1
+    fi
+
+    for _ in {1..5}; do
+        sleep 1
+        service_is_active || return 1
+    done
+}
+
+rollback_upgrade() {
+    install -m 0755 -o root -g root "${INSTALL_DIR}/media-exporter.previous" "${INSTALL_DIR}/media-exporter.new" || return 1
+    mv -f -- "${INSTALL_DIR}/media-exporter.new" "${INSTALL_DIR}/media-exporter" || return 1
+    restart_installed_service || return 1
+    wait_for_installed_service
+}
+
+run_upgrade() {
+    local current_version candidate_version comparison
+    detect_installed_directory
+    [[ -f "${INSTALL_DIR}/media-exporter" ]] || die "the installed binary is missing" "已安装的主程序不存在"
+    [[ -f "${INSTALL_DIR}/config.json" ]] || die "the installed configuration is missing" "已安装的配置文件不存在"
+
+    detect_architecture
+    prepare_payload
+    "${BINARY_SOURCE}" --config "${INSTALL_DIR}/config.json" --check-config >/dev/null || die "the installed configuration is incompatible with the requested release" "现有配置与目标版本不兼容，未执行升级"
+    current_version="$(binary_version "${INSTALL_DIR}/media-exporter" || true)"
+    candidate_version="$(binary_version "${BINARY_SOURCE}" || true)"
+    [[ -n "${current_version}" ]] || die "could not read the installed version" "无法读取当前安装版本"
+    [[ -n "${candidate_version}" ]] || die "could not read the requested release version" "无法读取目标版本"
+
+    if comparison="$(semver_compare "${current_version}" "${candidate_version}")"; then
+        if [[ "${comparison}" == "0" ]]; then
+            say "Media Exporter is already up to date: ${current_version}" "Media Exporter 已是目标版本：${current_version}"
+            return
+        fi
+        if [[ "${comparison}" == "1" ]]; then
+            die "refusing to downgrade ${current_version} to ${candidate_version}" "目标版本 ${candidate_version} 低于当前版本 ${current_version}，已拒绝降级"
+        fi
+    elif [[ -z "${LOCAL_BINARY}" ]]; then
+        die "release versions must use semantic versioning" "正式发布版本必须使用语义版本格式"
+    else
+        warn "local build versions are not comparable; proceeding with the explicit local upgrade" "本地构建版本无法比较；将按显式请求继续升级"
+    fi
+
+    say "Upgrading ${current_version} to ${candidate_version}; config.json will be preserved." \
+        "正在从 ${current_version} 升级到 ${candidate_version}；config.json 将保持不变。"
+    cp -p -- "${INSTALL_DIR}/media-exporter" "${INSTALL_DIR}/media-exporter.previous" || die "could not save the previous binary" "无法保存上一版本程序"
+    install -m 0755 -o root -g root "${BINARY_SOURCE}" "${INSTALL_DIR}/media-exporter.new" || die "could not stage the new binary" "无法暂存新版本程序"
+    mv -f -- "${INSTALL_DIR}/media-exporter.new" "${INSTALL_DIR}/media-exporter" || die "could not activate the new binary" "无法启用新版本程序"
+    configure_upgrade_health
+
+    if ! restart_installed_service || ! wait_for_installed_service; then
+        say "The new release failed its runtime check. Rolling back..." "新版本未通过运行检查，正在自动回滚……"
+        show_failure_details
+        if rollback_upgrade; then
+            die "the upgrade failed and the previous version was restored" "升级失败，已恢复上一版本"
+        fi
+        show_failure_details
+        die "the upgrade and automatic rollback both failed; manual recovery is required" "升级与自动回滚均失败，需要手动恢复"
+    fi
+
+    say "Upgrade completed successfully: ${candidate_version}" "升级成功：${candidate_version}"
+    say "Configuration preserved: ${INSTALL_DIR}/config.json" "配置已原样保留：${INSTALL_DIR}/config.json"
+    say "Previous binary: ${INSTALL_DIR}/media-exporter.previous" "上一版本程序：${INSTALL_DIR}/media-exporter.previous"
+    if [[ -z "${HEALTH_BASE_URL}" ]]; then
+        say "The service remained active for five seconds; the custom listen address was not probed." "服务已连续运行 5 秒；由于使用自定义监听地址，本次未探测 HTTP 健康接口。"
+    fi
+}
+
+remove_service_account() {
+    local service_group
+    id "${SERVICE_USER}" >/dev/null 2>&1 || return
+    service_group="$(id -gn "${SERVICE_USER}")"
+    if command -v userdel >/dev/null 2>&1; then
+        userdel "${SERVICE_USER}" || warn "could not remove the service account" "无法删除服务账号"
+    elif command -v deluser >/dev/null 2>&1; then
+        deluser "${SERVICE_USER}" || warn "could not remove the service account" "无法删除服务账号"
+    else
+        warn "no supported command was found to remove the service account" "未找到可用于删除服务账号的命令"
+        return
+    fi
+
+    if [[ "${service_group}" == "${SERVICE_USER}" ]] && awk -F: -v name="${service_group}" '$1 == name && $4 == "" {found=1} END {exit !found}' /etc/group; then
+        if command -v groupdel >/dev/null 2>&1; then
+            groupdel "${service_group}" || warn "could not remove the service group" "无法删除服务组"
+        elif command -v delgroup >/dev/null 2>&1; then
+            delgroup "${service_group}" || warn "could not remove the service group" "无法删除服务组"
+        fi
+    fi
+}
+
+run_uninstall() {
+    local answer
+    detect_installed_directory
+    if [[ "${PURGE}" == "true" ]]; then
+        safe_purge_dir "${INSTALL_DIR}" || die "refusing to purge an unsafe installation path" "安装路径过于宽泛或不安全，已拒绝彻底删除"
+        say "This will permanently delete ${INSTALL_DIR}, including configuration and backups." \
+            "这将永久删除 ${INSTALL_DIR}，包括配置和备份。"
+        if [[ "${UI_LANG}" == "zh" ]]; then
+            read -r -p "输入 PURGE 确认：" answer || die "input was interrupted" "输入已中断"
+        else
+            read -r -p "Type PURGE to confirm: " answer || die "input was interrupted" "输入已中断"
+        fi
+        [[ "${answer}" == "PURGE" ]] || die "confirmation did not match; nothing was removed" "确认文本不匹配，未删除任何内容"
+    else
+        say "This will remove the service and binary but preserve configuration in ${INSTALL_DIR}." \
+            "这将删除服务和程序，但保留 ${INSTALL_DIR} 中的配置。"
+        if [[ "${UI_LANG}" == "zh" ]]; then
+            read -r -p "输入 YES 确认：" answer || die "input was interrupted" "输入已中断"
+        else
+            read -r -p "Type YES to confirm: " answer || die "input was interrupted" "输入已中断"
+        fi
+        [[ "${answer}" == "YES" ]] || die "confirmation did not match; nothing was removed" "确认文本不匹配，未删除任何内容"
+    fi
+
+    if [[ "${SERVICE_MANAGER}" == "systemd" ]]; then
+        systemctl disable --now "${SERVICE_NAME}" >/dev/null 2>&1 || true
+        rm -f -- "${SYSTEMD_SERVICE_FILE}"
+        systemctl daemon-reload || die "systemd could not reload service definitions" "systemd 无法重新加载服务定义"
+        systemctl reset-failed "${SERVICE_NAME}" >/dev/null 2>&1 || true
+    else
+        rc-service "${SERVICE_NAME}" stop >/dev/null 2>&1 || true
+        rc-update del "${SERVICE_NAME}" default >/dev/null 2>&1 || true
+        rm -f -- "${OPENRC_SERVICE_FILE}"
+    fi
+
+    rm -f -- "${INSTALL_DIR}/media-exporter" "${INSTALL_DIR}/media-exporter.new" "${INSTALL_DIR}/media-exporter.previous"
+    if [[ "${PURGE}" == "true" ]]; then
+        rm -rf -- "${INSTALL_DIR}"
+        [[ "${SERVICE_MANAGER}" != "openrc" ]] || rm -f -- /var/log/media-exporter.log
+        remove_service_account
+    else
+        rmdir "${INSTALL_DIR}" >/dev/null 2>&1 || true
+    fi
+
+    say "Media Exporter was uninstalled successfully." "Media Exporter 已卸载。"
+    if [[ "${PURGE}" == "true" ]]; then
+        say "Configuration and backups were deleted." "配置和备份已删除。"
+    else
+        say "Configuration and backups were preserved in ${INSTALL_DIR}." "配置和备份已保留在 ${INSTALL_DIR}。"
+        say "The dedicated service account was also retained." "专用服务账号也已保留。"
+    fi
+}
+
 [[ "$(uname -s)" == "Linux" ]] || fail_bilingual "此安装器仅支持 Linux" "this installer supports Linux only"
+detect_service_manager
+
+if [[ "${ACTION}" == "uninstall" ]]; then
+    run_uninstall
+    exit 0
+fi
+
 command -v tar >/dev/null 2>&1 || fail_bilingual "未找到 tar" "tar was not found"
 if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
     fail_bilingual "需要 curl 或 wget" "curl or wget is required"
 fi
 
+if [[ "${ACTION}" == "upgrade" ]]; then
+    run_upgrade
+    exit 0
+fi
+
+if { [[ "${SERVICE_MANAGER}" == "systemd" ]] && [[ -f "${SYSTEMD_SERVICE_FILE}" ]]; } ||
+    { [[ "${SERVICE_MANAGER}" == "openrc" ]] && [[ -f "${OPENRC_SERVICE_FILE}" ]]; }; then
+    die "Media Exporter is already installed; use 'upgrade' or 'uninstall'" "Media Exporter 已安装，请使用 upgrade 或 uninstall"
+fi
+
 detect_architecture
 detect_country
-detect_service_manager
 DETECTED_GROUP="$(country_group "${DETECTED_COUNTRY}")"
 OS_NAME="Linux"
 if [[ -r /etc/os-release ]]; then
@@ -409,43 +866,7 @@ while true; do
     say "Use an absolute path without spaces or '..'." "请输入不含空格和 '..' 的绝对路径。"
 done
 
-TEMP_DIR="$(mktemp -d /tmp/media-exporter.XXXXXX)" || die "could not create a temporary directory" "无法创建临时目录"
-PAYLOAD_DIR=""
-
-if [[ -n "${LOCAL_BINARY}" ]]; then
-    [[ -f "${LOCAL_BINARY}" ]] || die "MEDIA_EXPORTER_BINARY does not point to a file" "MEDIA_EXPORTER_BINARY 指定的文件不存在"
-    BINARY_SOURCE="${TEMP_DIR}/media-exporter-local"
-    cp -- "${LOCAL_BINARY}" "${BINARY_SOURCE}"
-    [[ -n "${SOURCE_DIR}" ]] || die "MEDIA_EXPORTER_SOURCE_DIR is required for a local binary install" "本地二进制安装需要 MEDIA_EXPORTER_SOURCE_DIR"
-    PAYLOAD_DIR="${SOURCE_DIR}"
-else
-    [[ "${REPOSITORY}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "invalid repository name" "仓库名称无效"
-    [[ "${RELEASE_VERSION}" == "latest" || "${RELEASE_VERSION}" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid release version" "发布版本格式无效"
-    archive_name="media-exporter_linux_${ASSET_ARCH}.tar.gz"
-    if [[ "${RELEASE_VERSION}" == "latest" ]]; then
-        release_base="https://github.com/${REPOSITORY}/releases/latest/download"
-    else
-        release_base="https://github.com/${REPOSITORY}/releases/download/${RELEASE_VERSION}"
-    fi
-    say "Downloading and verifying the release..." "正在下载并校验发布包……"
-    download_file "${release_base}/checksums.txt" "${TEMP_DIR}/checksums.txt" || die "could not download checksums" "无法下载校验文件"
-    download_file "${release_base}/${archive_name}" "${TEMP_DIR}/${archive_name}" || die "could not download the release archive" "无法下载发布包"
-    expected_hash="$(awk -v file="${archive_name}" '$2 == file {print $1; exit}' "${TEMP_DIR}/checksums.txt")"
-    [[ "${expected_hash}" =~ ^[0-9a-fA-F]{64}$ ]] || die "the archive checksum is missing" "发布包校验值缺失"
-    actual_hash="$(sha256_file "${TEMP_DIR}/${archive_name}" || true)"
-    [[ -n "${actual_hash}" ]] || die "no SHA-256 tool was found" "未找到 SHA-256 校验工具"
-    [[ "${actual_hash,,}" == "${expected_hash,,}" ]] || die "SHA-256 verification failed" "SHA-256 校验失败"
-    tar -xzf "${TEMP_DIR}/${archive_name}" -C "${TEMP_DIR}"
-    PAYLOAD_DIR="${TEMP_DIR}/media-exporter"
-    BINARY_SOURCE="${PAYLOAD_DIR}/media-exporter"
-fi
-
-[[ -f "${BINARY_SOURCE}" ]] || die "the media-exporter binary is missing" "未找到 media-exporter 主程序"
-SYSTEMD_TEMPLATE="${PAYLOAD_DIR}/packaging/systemd/media-exporter.service.in"
-OPENRC_TEMPLATE="${PAYLOAD_DIR}/packaging/openrc/media-exporter.in"
-[[ -f "${SYSTEMD_TEMPLATE}" && -f "${OPENRC_TEMPLATE}" ]] || die "service templates are missing" "服务模板缺失"
-chmod 0755 "${BINARY_SOURCE}"
-"${BINARY_SOURCE}" --version >/dev/null || die "the downloaded binary cannot run on this system" "下载的程序无法在当前系统运行"
+prepare_payload
 
 allowlist_json=""
 for entry in "${ALLOWLIST[@]}"; do

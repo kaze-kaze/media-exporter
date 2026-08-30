@@ -8,7 +8,7 @@ The installer verifies Linux, CPU architecture, outbound country, and the servic
 
 1. Downloads the archive matching the current architecture and verifies its SHA-256 checksum.
 2. Creates the non-login `media-exporter` service account.
-3. Installs the binary and configuration; upgrades retain the previous binary and a timestamped configuration backup.
+3. Installs the binary and configuration; if a service definition already exists, install mode stops and directs the operator to `upgrade`.
 4. Installs a systemd or OpenRC service and enables it at boot.
 5. Starts the service and checks the local health endpoint; failures include service status and recent logs.
 
@@ -18,6 +18,41 @@ Default paths:
 - Configuration: `/opt/media-exporter/config.json`
 - systemd unit: `/etc/systemd/system/media-exporter.service`
 - OpenRC service: `/etc/init.d/media-exporter`
+
+## Upgrade and uninstall
+
+Use the same `install.sh` for upgrades:
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) upgrade
+```
+
+The upgrade flow reads the actual installation directory from the existing systemd or OpenRC service definition, then:
+
+1. Downloads the release for the current architecture and verifies its SHA-256 checksum.
+2. Compares the installed and requested semantic versions; only a newer version is accepted, an equal version is skipped, and a lower version is rejected.
+3. Validates the existing `config.json` with the new binary and stops before replacement if it is incompatible.
+4. Saves the current binary as `media-exporter.previous`, atomically replaces the executable, and leaves the configuration untouched.
+5. Restarts and checks the service; a failed startup or health check automatically restores the previous binary.
+
+Set a complete Release tag to install a specific version:
+
+```bash
+MEDIA_EXPORTER_VERSION=v1.2.3 \
+  bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) upgrade
+```
+
+The default uninstall removes the service definition, boot registration, and binary while preserving configuration, configuration backups, and the dedicated service account:
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) uninstall
+```
+
+A purge also removes the installation directory, OpenRC log, and dedicated service account, and requires a `PURGE` confirmation:
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) uninstall --purge
+```
 
 ## Configuration
 

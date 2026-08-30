@@ -20,7 +20,7 @@ Media Exporter is a lightweight Prometheus exporter that monitors regional avail
 - Cached monitoring snapshots: Prometheus scrapes never trigger outbound probes.
 - IPv4, IPv6, individual IP, and CIDR allowlists; loopback-only access by default.
 - Hardened systemd service and OpenRC support with a dedicated non-login account.
-- SHA-256 verified release archives and no automatic self-update mechanism.
+- SHA-256 verified release archives with explicit safe upgrades and no unattended automatic updates.
 
 ## Supported Probes
 
@@ -57,6 +57,33 @@ Defaults:
 - Port: `9111`
 - Installation directory: `/opt/media-exporter`
 - Access: `127.0.0.1/32` and `::1/128` only
+
+### Upgrade and uninstall
+
+Upgrades use the same installer. It compares the installed and requested semantic versions: a newer version is installed, an equal version is skipped, and a lower version is rejected. It preserves `config.json`, validates the existing configuration before replacing the binary, and automatically restores the previous binary if startup or the health check fails.
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) upgrade
+```
+
+Use the complete GitHub Release tag to install a specific version:
+
+```bash
+MEDIA_EXPORTER_VERSION=v1.2.3 \
+  bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) upgrade
+```
+
+The default uninstall removes the service and binary while preserving configuration, configuration backups, and the dedicated service account:
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) uninstall
+```
+
+Add `--purge` to also delete configuration, backups, the OpenRC log, and the dedicated service account. The script requires a second `PURGE` confirmation:
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) uninstall --purge
+```
 
 ### Build and install from source
 
@@ -107,6 +134,7 @@ go test ./...
 go test -race ./...
 go vet ./...
 bash -n scripts/install.sh
+shellcheck scripts/install.sh
 ```
 
 Please read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing a new provider probe.

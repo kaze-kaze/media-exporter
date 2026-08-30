@@ -20,7 +20,7 @@ Media Exporter 是一个面向 Prometheus 的轻量级流媒体与 AI 服务区�
 - Prometheus 只读取缓存快照，抓取指标不会触发外部检测。
 - 支持 IPv4、IPv6、单 IP 和 CIDR 白名单，默认仅允许本机访问。
 - systemd 安全加固、OpenRC 支持，并使用无登录权限的专用账号运行。
-- 发布包使用 SHA-256 校验，服务本体不会自动更新。
+- 发布包使用 SHA-256 校验，支持手动安全升级，不进行无人值守自动更新。
 
 ## 支持的检测项目
 
@@ -57,6 +57,33 @@ bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/do
 - 端口：`9111`
 - 安装目录：`/opt/media-exporter`
 - 访问范围：仅 `127.0.0.1/32` 和 `::1/128`
+
+### 升级与卸载
+
+升级继续使用同一个安装脚本。脚本会按语义版本（SemVer）比较当前版本与目标版本：目标版本更高才升级，相同版本直接退出，较低版本会拒绝降级。升级会保留 `config.json`，先校验新版本是否兼容现有配置，再替换程序；如果服务启动或健康检查失败，会自动恢复上一版本。
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) upgrade
+```
+
+指定版本时使用完整的 GitHub Release 标签：
+
+```bash
+MEDIA_EXPORTER_VERSION=v1.2.3 \
+  bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) upgrade
+```
+
+默认卸载会删除服务和程序，但保留配置、配置备份和专用服务账号：
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) uninstall
+```
+
+如需同时删除配置、备份、OpenRC 日志和专用服务账号，使用 `--purge`；脚本会要求输入 `PURGE` 二次确认：
+
+```bash
+bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh) uninstall --purge
+```
 
 ### 从源码构建并安装
 
@@ -107,6 +134,7 @@ go test ./...
 go test -race ./...
 go vet ./...
 bash -n scripts/install.sh
+shellcheck scripts/install.sh
 ```
 
 提交新的服务探针前，请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
