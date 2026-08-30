@@ -1,0 +1,1088 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": false,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Single-node status wall with ten fixed probe_group sections. The top strip uses a compact layout and unlock rate includes definitive results only. Recommended kiosk URL: ?kiosk&refresh=1m",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "gridPos": {
+        "h": 3,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "<div style=\"display:flex;align-items:flex-end;justify-content:space-between;gap:32px;font-family:Inter,Helvetica,Arial,sans-serif;padding:2px 34px 2px 4px\">\n  <div style=\"display:flex;flex-direction:column;gap:10px\">\n    <div style=\"font:600 12px/1 'Roboto Mono',monospace;letter-spacing:.24em;color:#73BF69;text-transform:uppercase\">MEDIA-EXPORTER · LIVE SNAPSHOT</div>\n    <div style=\"font:700 44px/1 Inter,sans-serif;letter-spacing:-0.025em\">Streaming Unlock Status</div>\n  </div>\n  <div style=\"display:flex;flex-direction:column;align-items:flex-end;gap:8px\">\n    <div style=\"font:400 12px/1 'Roboto Mono',monospace;letter-spacing:.18em;opacity:.45\">NODE</div>\n    <div style=\"font:600 26px/1 'Roboto Mono',monospace;letter-spacing:-0.01em\">$instance</div>\n    <div style=\"font:400 12px/1 'Roboto Mono',monospace;opacity:.45\">IPv$ip_version_single · $interval_m-minute probe interval</div>\n  </div>\n</div>",
+        "mode": "html"
+      },
+      "pluginVersion": "11.3.0",
+      "title": "",
+      "transparent": true,
+      "type": "text"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Unlock rate uses unlocked divided by all definitive results. Technical failures and unsupported results are excluded.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1,
+          "mappings": [
+            {
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "text",
+                  "index": 0,
+                  "text": "Waiting for first cycle"
+                }
+              },
+              "type": "special"
+            }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "Waiting for first cycle",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.6
+              },
+              {
+                "color": "yellow",
+                "value": 0.8
+              },
+              {
+                "color": "green",
+                "value": 0.9
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 0,
+        "y": 3
+      },
+      "id": 2,
+      "options": {
+        "minVizHeight": 100,
+        "minVizWidth": 100,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "sizing": "auto"
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(\n  sum(media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\", state=\"unlocked\"})\n  or\n  sum(media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"}) * 0\n)\n/\nsum(media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"})",
+          "instant": true,
+          "legendFormat": "Unlock rate",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Unlock rate",
+      "type": "gauge"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Current probe-state counts. Technical failures are shown separately and excluded from the unlock-rate denominator; zero counts remain real values.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "noValue": "Waiting for first cycle",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Unlocked"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Restricted"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "yellow",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Blocked / banned"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Technical failures"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "semi-dark-orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 6,
+        "y": 3
+      },
+      "id": 3,
+      "options": {
+        "displayMode": "basic",
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "maxVizHeight": 26,
+        "minVizHeight": 18,
+        "minVizWidth": 8,
+        "namePlacement": "left",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "sizing": "manual",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 20
+        },
+        "valueMode": "text"
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\", state=~\"unlocked\"})\nor\nsum(media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\"}) * 0",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "legendFormat": "Unlocked"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\", state=~\"restricted\"})\nor\nsum(media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\"}) * 0",
+          "instant": true,
+          "range": false,
+          "refId": "B",
+          "legendFormat": "Restricted"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\", state=~\"blocked|banned\"})\nor\nsum(media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\"}) * 0",
+          "instant": true,
+          "range": false,
+          "refId": "C",
+          "legendFormat": "Blocked / banned"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\", state=~\"timeout|network_error|parse_error|unexpected\"})\nor\nsum(media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\"}) * 0",
+          "instant": true,
+          "range": false,
+          "refId": "D",
+          "legendFormat": "Technical failures"
+        }
+      ],
+      "title": "Result breakdown",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Unlock rate by provider-catalog probe_group. Groups without current results remain represented by the fixed status sections below.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1,
+          "mappings": [
+            {
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "text",
+                  "index": 0,
+                  "text": "Group not included"
+                }
+              },
+              "type": "special"
+            }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "No groups are included by the current selection",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.6
+              },
+              {
+                "color": "yellow",
+                "value": 0.8
+              },
+              {
+                "color": "green",
+                "value": 0.9
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 12,
+        "y": 3
+      },
+      "id": 4,
+      "options": {
+        "displayMode": "basic",
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "maxVizHeight": 34,
+        "minVizHeight": 20,
+        "minVizWidth": 8,
+        "namePlacement": "left",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "sizing": "manual",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 20
+        },
+        "valueMode": "color"
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sort_desc(\n  (\n    sum by(probe_group) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\", state=\"unlocked\"})\n    or\n    sum by(probe_group) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"}) * 0\n  )\n  /\n  sum by(probe_group) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=~\"$probe_group\", ip_version=\"$ip_version_single\", state=~\"unlocked|restricted|blocked|banned|rate_limited\"})\n)",
+          "instant": true,
+          "legendFormat": "{{probe_group}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Unlock rate by group",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Egress country for the selected IP family from ip_info country. This is the node's location and is unrelated to provider-catalog probe_group.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "mappings": [],
+          "noValue": "Detection failed",
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 2,
+        "x": 18,
+        "y": 3
+      },
+      "id": 5,
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 34
+        },
+        "textMode": "name",
+        "wideLayout": false
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "media_exporter_ip_info{job=\"$job\", instance=\"$instance\", ip_version=\"$ip_version_single\"}",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "legendFormat": "{{country}}"
+        }
+      ],
+      "title": "Egress country",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Snapshot freshness, exporter readiness, and IPv6 egress availability. Missing snapshot age means the first cycle is incomplete.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "Waiting for first cycle",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Snapshot age"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "noValue",
+                "value": "First probe cycle incomplete"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 1800
+                    },
+                    {
+                      "color": "red",
+                      "value": 3600
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "yellow",
+                        "index": 0,
+                        "text": "Waiting for first cycle"
+                      },
+                      "1": {
+                        "color": "green",
+                        "index": 1,
+                        "text": "Ready"
+                      }
+                    },
+                    "type": "value"
+                  },
+                  {
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "color": "red",
+                        "index": 2,
+                        "text": "Scrape unavailable"
+                      }
+                    },
+                    "type": "special"
+                  }
+                ]
+              },
+              {
+                "id": "noValue",
+                "value": "Scrape unavailable"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "IPv6 egress"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "text",
+                        "index": 0,
+                        "text": "None"
+                      },
+                      "1": {
+                        "color": "blue",
+                        "index": 1,
+                        "text": "Available"
+                      }
+                    },
+                    "type": "value"
+                  },
+                  {
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "color": "yellow",
+                        "index": 2,
+                        "text": "Not reported"
+                      }
+                    },
+                    "type": "special"
+                  }
+                ]
+              },
+              {
+                "id": "noValue",
+                "value": "Not reported"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 4,
+        "x": 20,
+        "y": 3
+      },
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 11,
+          "valueSize": 16
+        },
+        "textMode": "value_and_name",
+        "wideLayout": false
+      },
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "time() - media_exporter_last_probe_timestamp_seconds{job=\"$job\", instance=\"$instance\"}",
+          "instant": true,
+          "legendFormat": "Snapshot age",
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "media_exporter_ready{job=\"$job\", instance=\"$instance\"}",
+          "instant": true,
+          "legendFormat": "Status",
+          "range": false,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "media_exporter_ip_available{job=\"$job\", instance=\"$instance\", ip_version=\"6\"}",
+          "instant": true,
+          "legendFormat": "IPv6 egress",
+          "range": false,
+          "refId": "C"
+        }
+      ],
+      "title": "Freshness",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "One repeated status card per fixed provider group. Raw states are encoded as values and restored through mappings; missing data is shown as Not monitored.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "options": {
+                "1": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "Unlocked"
+                },
+                "2": {
+                  "color": "yellow",
+                  "index": 1,
+                  "text": "Restricted"
+                },
+                "3": {
+                  "color": "red",
+                  "index": 2,
+                  "text": "Blocked"
+                },
+                "4": {
+                  "color": "dark-red",
+                  "index": 3,
+                  "text": "Banned"
+                },
+                "5": {
+                  "color": "orange",
+                  "index": 4,
+                  "text": "Rate limited"
+                },
+                "6": {
+                  "color": "semi-dark-orange",
+                  "index": 5,
+                  "text": "Timeout"
+                },
+                "7": {
+                  "color": "purple",
+                  "index": 6,
+                  "text": "Network error"
+                },
+                "8": {
+                  "color": "dark-purple",
+                  "index": 7,
+                  "text": "Parse error"
+                },
+                "9": {
+                  "color": "text",
+                  "index": 8,
+                  "text": "Unexpected"
+                },
+                "10": {
+                  "color": "dark-blue",
+                  "index": 9,
+                  "text": "Unsupported on IPv$ip_version_single"
+                }
+              },
+              "type": "value"
+            },
+            {
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "text",
+                  "index": 10,
+                  "text": "Not monitored"
+                }
+              },
+              "type": "special"
+            }
+          ],
+          "noValue": "Not monitored (group not selected)",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 9
+      },
+      "id": 7,
+      "maxPerRow": 4,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 11,
+          "valueSize": 17
+        },
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.3.0",
+      "repeat": "probe_group",
+      "repeatDirection": "h",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by(name) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=\"$probe_group\", ip_version=\"$ip_version_single\", state=\"unlocked\"})\nor sum by(name) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=\"$probe_group\", ip_version=\"$ip_version_single\", state=\"restricted\"}) * 2\nor sum by(name) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=\"$probe_group\", ip_version=\"$ip_version_single\", state=\"blocked\"}) * 3\nor sum by(name) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=\"$probe_group\", ip_version=\"$ip_version_single\", state=\"banned\"}) * 4\nor sum by(name) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=\"$probe_group\", ip_version=\"$ip_version_single\", state=\"rate_limited\"}) * 5\nor sum by(name) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=\"$probe_group\", ip_version=\"$ip_version_single\", state=\"timeout\"}) * 6\nor sum by(name) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=\"$probe_group\", ip_version=\"$ip_version_single\", state=\"network_error\"}) * 7\nor sum by(name) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=\"$probe_group\", ip_version=\"$ip_version_single\", state=\"parse_error\"}) * 8\nor sum by(name) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=\"$probe_group\", ip_version=\"$ip_version_single\", state=\"unexpected\"}) * 9\nor sum by(name) (media_exporter_probe_result{job=\"$job\", instance=\"$instance\", probe_group=\"$probe_group\", ip_version=\"$ip_version_single\", state=\"unsupported\"}) * 10",
+          "instant": true,
+          "legendFormat": "{{name}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "$probe_group",
+      "type": "stat"
+    },
+    {
+      "gridPos": {
+        "h": 3,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
+      "id": 8,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "<div style=\"display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-family:'Roboto Mono',ui-monospace,monospace;font-size:12px;letter-spacing:.04em;opacity:.72;padding:4px 4px;border-top:1px solid rgba(127,127,140,.25)\">\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#73BF69\"></span>Unlocked</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FADE2A\"></span>Restricted</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#F2495C\"></span>Blocked</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#C4162A\"></span>Banned</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FF9830\"></span>Rate limited</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#FF780A\"></span>Timeout</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#B877D9\"></span>Network error</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#8F3BB8\"></span>Parse error</span>\n  <span style=\"display:flex;align-items:center;gap:7px\"><span style=\"width:9px;height:9px;border-radius:2px;background:#1F60C4\"></span>Unsupported IP family</span>\n  <span style=\"display:flex;align-items:center;gap:7px;opacity:.6\"><span style=\"width:9px;height:9px;border-radius:2px;border:1px solid currentColor\"></span>Not monitored</span>\n  <span style=\"flex:1\"></span>\n  <span style=\"opacity:.5\">Timeout, network, and parse errors are excluded from unlock rate; technical failure does not mean locked</span>\n</div>",
+        "mode": "html"
+      },
+      "pluginVersion": "11.3.0",
+      "title": "",
+      "transparent": true,
+      "type": "text"
+    }
+  ],
+  "preload": false,
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": [
+    "media-exporter",
+    "prometheus",
+    "status-wall",
+    "kiosk"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "hide": 0,
+        "includeAll": false,
+        "label": "Data source",
+        "multi": false,
+        "name": "datasource",
+        "options": [],
+        "query": "prometheus",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "type": "datasource",
+        "description": "Grafana Prometheus data source."
+      },
+      {
+        "current": {
+          "selected": false,
+          "text": "media-exporter",
+          "value": "media-exporter"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(up, job)",
+        "hide": 2,
+        "includeAll": false,
+        "label": "Prometheus job",
+        "multi": false,
+        "name": "job",
+        "options": [],
+        "query": {
+          "qryType": 1,
+          "query": "label_values(up, job)",
+          "refId": "job"
+        },
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query",
+        "description": "Prometheus scrape job discovered from the up metric."
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(up{job=\"$job\"}, instance)",
+        "description": "Single instance shown by the status wall, discovered from Prometheus up so failed and not-yet-ready targets remain selectable.",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Instance",
+        "multi": false,
+        "name": "instance",
+        "options": [],
+        "query": {
+          "qryType": 1,
+          "query": "label_values(up{job=\"$job\"}, instance)",
+          "refId": "instance"
+        },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "description": "Fixed provider-catalog groups that drive the ten repeated status sections. A group remains visible as Not monitored when the current selection does not include it. This variable contains group identifiers only, never a hard-coded service list, and is unrelated to ip_info region_group.",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Provider group",
+        "multi": true,
+        "name": "probe_group",
+        "options": [
+          {
+            "selected": false,
+            "text": "global",
+            "value": "global"
+          },
+          {
+            "selected": false,
+            "text": "north-america",
+            "value": "north-america"
+          },
+          {
+            "selected": false,
+            "text": "europe",
+            "value": "europe"
+          },
+          {
+            "selected": false,
+            "text": "japan",
+            "value": "japan"
+          },
+          {
+            "selected": false,
+            "text": "korea",
+            "value": "korea"
+          },
+          {
+            "selected": false,
+            "text": "hong-kong",
+            "value": "hong-kong"
+          },
+          {
+            "selected": false,
+            "text": "taiwan",
+            "value": "taiwan"
+          },
+          {
+            "selected": false,
+            "text": "southeast-asia",
+            "value": "southeast-asia"
+          },
+          {
+            "selected": false,
+            "text": "oceania",
+            "value": "oceania"
+          },
+          {
+            "selected": false,
+            "text": "ai",
+            "value": "ai"
+          }
+        ],
+        "query": "global,north-america,europe,japan,korea,hong-kong,taiwan,southeast-asia,oceania,ai",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "custom"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "4",
+          "value": "4"
+        },
+        "description": "Single IP family shown by the wall. When IPv6 egress is unavailable, IPv6 sections show Not monitored rather than zero percent.",
+        "hide": 0,
+        "includeAll": false,
+        "label": "IP family",
+        "multi": false,
+        "name": "ip_version_single",
+        "options": [
+          {
+            "selected": true,
+            "text": "4",
+            "value": "4"
+          },
+          {
+            "selected": false,
+            "text": "6",
+            "value": "6"
+          }
+        ],
+        "query": "4,6",
+        "skipUrlSync": false,
+        "type": "custom"
+      },
+      {
+        "current": {
+          "selected": false,
+          "text": "30",
+          "value": "30"
+        },
+        "description": "Hidden probe interval in minutes, matching config.json interval_minutes.",
+        "hide": 2,
+        "label": "Probe interval (minutes)",
+        "name": "interval_m",
+        "query": "30",
+        "skipUrlSync": false,
+        "type": "constant"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {
+    "hidden": true,
+    "refresh_intervals": [
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "timezone": "browser",
+  "title": "Media Exporter · Status Wall",
+  "uid": "media-exporter-wall-en",
+  "version": 1,
+  "weekStart": ""
+}

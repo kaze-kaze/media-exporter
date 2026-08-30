@@ -143,9 +143,9 @@ Prometheus 每次抓取只读取上一轮完成的监测快照，不会触发新
 
 ## Grafana 仪表盘
 
-仓库在 [`grafana-dashboard/grafana/`](grafana-dashboard/grafana/) 中提供两份仪表盘：
+仓库在 [`dashboard/grafana/`](dashboard/grafana/) 中提供两种仪表盘布局，每种布局都有独立的简体中文和英文 JSON：
 
-- 节点集群运维仪表盘：多节点状态、趋势、横向比较、服务矩阵、故障、出口信息和采集诊断。
+- 节点集群运维仪表盘：多节点状态、趋势、横向比较、按分组拆分的服务矩阵、故障、出口信息和采集诊断。
 - 解锁状态大屏：面向单个节点的展示视图，固定包含十个服务商分组区域。
 
 仪表盘要求 Media Exporter v0.2.0 或以上版本，并需要 Grafana Prometheus 数据源。target label、导入步骤、变量、指标口径、IPv6 行为、升级说明和排障方法请参阅 [Grafana 仪表盘指南](docs/grafana.zh-CN.md)。

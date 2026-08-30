@@ -212,7 +212,7 @@ media_exporter_ip_info{job="media-exporter"} == 1
 
 ## Grafana Dashboards
 
-Ready-to-import Fleet Operations and Status Wall dashboards are included under `grafana-dashboard/grafana/`. They use `probe_group` for provider catalog grouping, `region_group` for detected egress location, and `up` for job and node discovery so failed targets remain selectable.
+Ready-to-import Fleet Operations and Status Wall dashboards are included under `dashboard/grafana/` in both English and Simplified Chinese. They use `probe_group` for provider catalog grouping, `region_group` for detected egress location, and `up` for job and node discovery so failed targets remain selectable.
 
 See the [Grafana dashboard guide](grafana.md) for import instructions, variables, metric definitions, IPv6 and No data semantics, and upgrade notes.
 

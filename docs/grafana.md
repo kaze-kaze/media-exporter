@@ -2,12 +2,12 @@
 
 [Simplified Chinese](grafana.zh-CN.md)
 
-Media Exporter includes two ready-to-import Grafana dashboards backed by the Prometheus metrics exposed by Media Exporter v0.2.0 and later.
+Media Exporter includes two ready-to-import Grafana dashboard layouts backed by the Prometheus metrics exposed by Media Exporter v0.2.0 and later. Each layout is available in English and Simplified Chinese.
 
-| Dashboard | File | Purpose |
-| --- | --- | --- |
-| Fleet Operations | [`media-exporter-fleet-ops.json`](../grafana-dashboard/grafana/media-exporter-fleet-ops.json) | Multi-node summary, trends, comparisons, service matrices, failures, egress information, and collection diagnostics |
-| Status Wall | [`media-exporter-status-wall.json`](../grafana-dashboard/grafana/media-exporter-status-wall.json) | Single-node kiosk view with fixed service-group sections and compact health context |
+| Dashboard | English | Simplified Chinese | Purpose |
+| --- | --- | --- | --- |
+| Fleet Operations | [`media-exporter-fleet-ops-en.json`](../dashboard/grafana/media-exporter-fleet-ops-en.json) | [`media-exporter-fleet-ops-cn.json`](../dashboard/grafana/media-exporter-fleet-ops-cn.json) | Multi-node summary, trends, comparisons, grouped service matrices, failures, egress information, and collection diagnostics |
+| Status Wall | [`media-exporter-status-wall-en.json`](../dashboard/grafana/media-exporter-status-wall-en.json) | [`media-exporter-status-wall-cn.json`](../dashboard/grafana/media-exporter-status-wall-cn.json) | Single-node kiosk view with ten fixed service-group sections and compact health context |
 
 ## Requirements
 
@@ -45,16 +45,21 @@ Do not add a target label named `region` or `probe_group`. Those names belong to
 
 1. Confirm that `up{job="media-exporter"}` returns every configured target.
 2. In Grafana, open **Dashboards → New → Import**.
-3. Upload one of the JSON files from `grafana-dashboard/grafana/`.
+3. Upload the English or Simplified Chinese JSON for the dashboard layout you want from `dashboard/grafana/`.
 4. Select the intended Prometheus data source when Grafana asks for `$datasource`.
-5. Import the second dashboard in the same way.
+5. Import the other layout or language variant in the same way if needed.
 
-The dashboards use stable UIDs:
+The Simplified Chinese dashboards retain the original stable UIDs so they update earlier imports:
 
 - `media-exporter-fleet`
 - `media-exporter-wall`
 
-Importing a later copy with the same UID updates the existing dashboard when overwrite is allowed.
+The English dashboards use separate UIDs:
+
+- `media-exporter-fleet-en`
+- `media-exporter-wall-en`
+
+The two languages can therefore coexist. Importing a later copy with the same UID updates that language's existing dashboard when overwrite is allowed.
 
 ## Dashboard Variables
 
@@ -84,7 +89,7 @@ probe quality = definitive results / all non-unsupported results
 
 `timeout`, `network_error`, `parse_error`, and `unexpected` are technical failures. They reduce probe quality but are not silently treated as a locked service.
 
-The Fleet Operations headline unlock rate is weighted by definitive probe results. Nodes can run different probe counts because selection mode and available IP families differ, so the headline is not a simple average of per-node percentages. Per-node comparisons are available in the node table and ranking panels.
+The Fleet Operations headline unlock rate is weighted by definitive probe results. Nodes can run different probe counts because selection mode and available IP families differ, so the headline is not a simple average of per-node percentages. Per-node comparisons are available in the node table and the lowest-five panel.
 
 ## Service Groups
 

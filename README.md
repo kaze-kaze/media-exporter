@@ -143,9 +143,9 @@ For remote targets, multiple servers, Docker networking, firewall and allowlist 
 
 ## Grafana Dashboards
 
-The repository includes two dashboards under [`grafana-dashboard/grafana/`](grafana-dashboard/grafana/):
+The repository includes two dashboard layouts under [`dashboard/grafana/`](dashboard/grafana/), each provided as separate English and Simplified Chinese JSON files:
 
-- Fleet Operations for multi-node status, trends, comparisons, service matrices, failures, egress, and diagnostics.
+- Fleet Operations for multi-node status, trends, comparisons, grouped service matrices, failures, egress, and diagnostics.
 - Status Wall for a single-node kiosk view with ten fixed provider-group sections.
 
 They require Media Exporter v0.2.0 or later and a Grafana Prometheus data source. See the [Grafana dashboard guide](docs/grafana.md) for target labels, import steps, variables, metric semantics, IPv6 behavior, upgrade notes, and troubleshooting.

@@ -2,12 +2,12 @@
 
 [English](grafana.md)
 
-Media Exporter 提供两份可直接导入的 Grafana 仪表盘，数据来自 Media Exporter v0.2.0 及以上版本输出的 Prometheus 指标。
+Media Exporter 提供两种可直接导入的 Grafana 仪表盘布局，数据来自 Media Exporter v0.2.0 及以上版本输出的 Prometheus 指标。每种布局都有独立的简体中文和英文版本。
 
-| 仪表盘 | 文件 | 用途 |
-| --- | --- | --- |
-| 节点集群运维 | [`media-exporter-fleet-ops.json`](../grafana-dashboard/grafana/media-exporter-fleet-ops.json) | 多节点总览、趋势、横向比较、服务矩阵、故障、出口信息和采集诊断 |
-| 解锁状态大屏 | [`media-exporter-status-wall.json`](../grafana-dashboard/grafana/media-exporter-status-wall.json) | 单节点大屏，固定显示服务分组，并提供紧凑的健康状态 |
+| 仪表盘 | 简体中文 | 英文 | 用途 |
+| --- | --- | --- | --- |
+| 节点集群运维 | [`media-exporter-fleet-ops-cn.json`](../dashboard/grafana/media-exporter-fleet-ops-cn.json) | [`media-exporter-fleet-ops-en.json`](../dashboard/grafana/media-exporter-fleet-ops-en.json) | 多节点总览、趋势、横向比较、按分组拆分的服务矩阵、故障、出口信息和采集诊断 |
+| 解锁状态大屏 | [`media-exporter-status-wall-cn.json`](../dashboard/grafana/media-exporter-status-wall-cn.json) | [`media-exporter-status-wall-en.json`](../dashboard/grafana/media-exporter-status-wall-en.json) | 单节点大屏，固定显示十个服务分组，并提供紧凑的健康状态 |
 
 ## 使用条件
 
@@ -45,16 +45,21 @@ scrape_configs:
 
 1. 先确认 `up{job="media-exporter"}` 返回所有已配置目标。
 2. 在 Grafana 中打开 **Dashboards → New → Import**。
-3. 上传 `grafana-dashboard/grafana/` 下的一份 JSON。
+3. 从 `dashboard/grafana/` 上传所需布局的简体中文或英文 JSON。
 4. Grafana 要求选择 `$datasource` 时，指定正确的 Prometheus 数据源。
-5. 用相同方式导入另一份仪表盘。
+5. 如有需要，用相同方式导入另一种布局或语言版本。
 
-两份仪表盘使用固定 UID：
+简体中文仪表盘保留原有固定 UID，因此可以直接覆盖更新以前导入的版本：
 
 - `media-exporter-fleet`
 - `media-exporter-wall`
 
-以后导入相同 UID 的新版 JSON，并允许覆盖，即可更新已有仪表盘。
+英文仪表盘使用独立 UID：
+
+- `media-exporter-fleet-en`
+- `media-exporter-wall-en`
+
+两种语言可以同时存在。以后导入相同 UID 的新版 JSON，并允许覆盖，即可更新对应语言的已有仪表盘。
 
 ## 仪表盘变量
 
@@ -84,7 +89,7 @@ scrape_configs:
 
 `timeout`、`network_error`、`parse_error` 和 `unexpected` 属于技术故障。它们会降低探针有效率，但不会被悄悄当作服务未解锁。
 
-节点集群仪表盘顶部的解锁率按确定性探针结果加权。不同节点会因 selection 模式和可用 IP 族而运行不同数量的探针，因此该值不是各节点百分比的简单平均。需要横向比较时，应查看节点明细和解锁率排名。
+节点集群仪表盘顶部的解锁率按确定性探针结果加权。不同节点会因 selection 模式和可用 IP 族而运行不同数量的探针，因此该值不是各节点百分比的简单平均。需要横向比较时，应查看节点明细和解锁率最低五名面板。
 
 ## 服务分组
 
