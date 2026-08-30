@@ -41,11 +41,13 @@ Media Exporter 是一个面向 Prometheus 的轻量级流媒体与 AI 服务区�
 
 ## 一键安装
 
-GitHub Release 发布后，可以运行独立的交互式安装器：
+在使用 systemd 或 OpenRC 的 Linux 服务器上运行交互式安装器：
 
 ```bash
 bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh)
 ```
+
+服务器需要 root 或 sudo 权限、`curl` 或 `wget`、`tar`，并能通过 HTTPS 访问 GitHub。
 
 安装器会依次询问语言、监测范围、分钟级频率、运行端口、IP 白名单和安装目录。选择允许所有 IP 时必须进行二次确认。
 
@@ -57,6 +59,15 @@ bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/do
 - 端口：`9111`
 - 安装目录：`/opt/media-exporter`
 - 访问范围：仅 `127.0.0.1/32` 和 `::1/128`
+
+安装器提示成功后，可以在服务器上直接验证：
+
+```bash
+curl -fsS http://127.0.0.1:9111/-/healthy
+curl -fsS http://127.0.0.1:9111/metrics | head
+```
+
+如果 Prometheus 位于另一台服务器，只把该服务器的 IP 或 CIDR 加入白名单，并在防火墙中仅允许同一来源访问 TCP `9111` 端口。
 
 ### 升级与卸载
 

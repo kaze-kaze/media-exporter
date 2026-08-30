@@ -2,6 +2,13 @@
 
 [English](server.md)
 
+## 安装条件
+
+- 使用 systemd 或 OpenRC 的 Linux 服务器。
+- root 权限，或具有 sudo 权限的用户。
+- `curl` 或 `wget`、`tar`，以及 SHA-256 工具（`sha256sum` 或 OpenSSL）。
+- 能通过 HTTPS 访问 GitHub 和需要监测的服务。
+
 ## 安装流程
 
 安装器会先检查 Linux、处理器架构、出口地区和服务管理器，再进入中英文交互。确认配置后，它会：
@@ -18,6 +25,16 @@
 - 配置：`/opt/media-exporter/config.json`
 - systemd：`/etc/systemd/system/media-exporter.service`
 - OpenRC：`/etc/init.d/media-exporter`
+
+修改防火墙前，先在服务器本机验证安装结果：
+
+```bash
+curl -fsS http://127.0.0.1:9111/-/healthy
+curl -fsS http://127.0.0.1:9111/-/ready
+curl -fsS http://127.0.0.1:9111/metrics | head
+```
+
+首轮监测尚未完成时，`/-/ready` 可能短暂返回 HTTP 503。
 
 ## 升级与卸载
 
@@ -85,6 +102,19 @@ all
 ```
 
 每轮检测会分别判断 IPv4 和 IPv6 出口。`auto` 会运行 Global 项目和各 IP 协议检测到的地区项目；手动选择地区时同样包含 Global 项目；`ai` 会同时运行 Global、服务器地区和 AI 项目。只有 `global` 会单独运行 Global 项目，`all` 则运行完整项目清单。如果实时地区检测不可用，则回退到安装时保存的地区。Prometheus 始终读取上一轮完成的快照，不会触发新的外部检测。
+
+## Prometheus 接入
+
+Prometheus 与 Media Exporter 位于同一台服务器时，最小抓取配置如下：
+
+```yaml
+scrape_configs:
+  - job_name: media-exporter
+    static_configs:
+      - targets: ["127.0.0.1:9111"]
+```
+
+Prometheus 位于另一台服务器时，只把它的 IP 或 CIDR 加入 `allowlist`，并在防火墙中仅允许该来源访问 TCP `9111`。安装器不会自动修改防火墙。
 
 ## 结果状态
 

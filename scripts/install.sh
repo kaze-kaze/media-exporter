@@ -315,7 +315,7 @@ local_health() {
     local path="$1"
     local base_url="${HEALTH_BASE_URL:-http://127.0.0.1:${PORT}}"
     if command -v curl >/dev/null 2>&1; then
-        curl --noproxy '*' --fail --silent --show-error --max-time 2 "${base_url}${path}" >/dev/null
+        curl --noproxy '*' --fail --silent --max-time 2 "${base_url}${path}" >/dev/null
     else
         no_proxy='*' wget -q -T 2 -O /dev/null "${base_url}${path}"
     fi

@@ -2,6 +2,13 @@
 
 [Simplified Chinese](server.zh-CN.md)
 
+## Requirements
+
+- A Linux server using systemd or OpenRC.
+- Root access or a user with sudo permission.
+- `curl` or `wget`, `tar`, and a SHA-256 implementation (`sha256sum` or OpenSSL).
+- Outbound HTTPS access to GitHub and to the services being monitored.
+
 ## Installation Flow
 
 The installer verifies Linux, CPU architecture, outbound country, and the service manager before starting the bilingual interactive setup. After confirmation, it:
@@ -18,6 +25,16 @@ Default paths:
 - Configuration: `/opt/media-exporter/config.json`
 - systemd unit: `/etc/systemd/system/media-exporter.service`
 - OpenRC service: `/etc/init.d/media-exporter`
+
+Verify the installation locally before changing firewall rules:
+
+```bash
+curl -fsS http://127.0.0.1:9111/-/healthy
+curl -fsS http://127.0.0.1:9111/-/ready
+curl -fsS http://127.0.0.1:9111/metrics | head
+```
+
+`/-/ready` may briefly return HTTP 503 while the first monitoring cycle is still running.
 
 ## Upgrade and uninstall
 
@@ -85,6 +102,19 @@ all
 ```
 
 Each cycle checks IPv4 and IPv6 independently. `auto` runs Global probes plus the region detected for each IP family. A manually selected region also includes Global probes. `ai` runs Global probes, the detected region, and AI probes together. `global` is the only regional selection that runs Global probes alone, while `all` runs the complete catalog. If live geolocation is unavailable, the exporter falls back to the installation-time country. Prometheus always reads the last completed snapshot and never triggers outbound probes.
+
+## Prometheus
+
+For Prometheus running on the same server, the minimal scrape configuration is:
+
+```yaml
+scrape_configs:
+  - job_name: media-exporter
+    static_configs:
+      - targets: ["127.0.0.1:9111"]
+```
+
+For a remote Prometheus server, add only its IP or CIDR to `allowlist` and open TCP port `9111` in the firewall only for that source. The installer does not modify firewall rules.
 
 ## Result States
 

@@ -41,11 +41,13 @@ Provider behavior changes over time. When an upstream response can no longer be 
 
 ## Installation
 
-Once a GitHub Release is available, run the standalone interactive installer:
+On a Linux server using systemd or OpenRC, run the standalone interactive installer:
 
 ```bash
 bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/download/install.sh)
 ```
+
+The server needs root or sudo access, `curl` or `wget`, `tar`, and outbound HTTPS access to GitHub.
 
 The installer asks for: language, monitoring scope, interval in minutes, listening port, IP allowlist, and installation directory. Choosing public access requires an explicit second confirmation.
 
@@ -57,6 +59,15 @@ Defaults:
 - Port: `9111`
 - Installation directory: `/opt/media-exporter`
 - Access: `127.0.0.1/32` and `::1/128` only
+
+After the installer reports success, verify the service locally:
+
+```bash
+curl -fsS http://127.0.0.1:9111/-/healthy
+curl -fsS http://127.0.0.1:9111/metrics | head
+```
+
+If Prometheus runs on another server, add only that server's IP or CIDR to the allowlist and permit TCP port `9111` from the same source in the firewall.
 
 ### Upgrade and uninstall
 
