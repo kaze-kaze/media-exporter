@@ -1,6 +1,5 @@
 /dist/
 /build/
-/.omc/
 /media-exporter
 *.log
 *.tmp
