@@ -30,19 +30,28 @@ func NewDetector(timeout time.Duration) *Detector {
 }
 
 func (d *Detector) Detect(ctx context.Context, ipVersion string) (Result, error) {
-	detectCtx, cancel := context.WithTimeout(ctx, d.timeout)
-	defer cancel()
 	client := netutil.NewHTTPClient(ipVersion, d.timeout)
 	defer client.CloseIdleConnections()
+	return d.detect(ctx, client)
+}
+
+func (d *Detector) detect(ctx context.Context, client *http.Client) (Result, error) {
 	checks := []func(context.Context, *http.Client) (Result, error){
 		detectCloudflare,
 		detectIPSB,
 		detectIPInfo,
 	}
 	var errs []error
+	var partial Result
 	for _, check := range checks {
+		if err := ctx.Err(); err != nil {
+			return partial, err
+		}
+		detectCtx, cancel := context.WithTimeout(ctx, d.timeout)
 		result, err := check(detectCtx, client)
-		if err == nil && result.Available {
+		cancel()
+		partial.Available = partial.Available || result.Available
+		if err == nil && result.Country != "" {
 			return result, nil
 		}
 		if err != nil {
@@ -52,47 +61,47 @@ func (d *Detector) Detect(ctx context.Context, ipVersion string) (Result, error)
 	if len(errs) == 0 {
 		errs = append(errs, errors.New("country could not be detected"))
 	}
-	return Result{}, errors.Join(errs...)
+	return partial, errors.Join(errs...)
 }
 
 func detectCloudflare(ctx context.Context, client *http.Client) (Result, error) {
-	body, _, err := get(ctx, client, "https://www.cloudflare.com/cdn-cgi/trace")
+	body, status, err := get(ctx, client, "https://www.cloudflare.com/cdn-cgi/trace")
 	if err != nil {
-		return Result{}, fmt.Errorf("cloudflare: %w", err)
+		return Result{Available: status != 0}, fmt.Errorf("cloudflare: %w", err)
 	}
 	country := ParseTraceCountry(string(body))
 	if country == "" {
-		return Result{}, errors.New("cloudflare: country is missing")
+		return Result{Available: true}, errors.New("cloudflare: country is missing")
 	}
 	return Result{Available: true, Country: country, Source: "cloudflare"}, nil
 }
 
 func detectIPSB(ctx context.Context, client *http.Client) (Result, error) {
-	body, _, err := get(ctx, client, "https://api.ip.sb/geoip")
+	body, status, err := get(ctx, client, "https://api.ip.sb/geoip")
 	if err != nil {
-		return Result{}, fmt.Errorf("ip.sb: %w", err)
+		return Result{Available: status != 0}, fmt.Errorf("ip.sb: %w", err)
 	}
 	var response struct {
 		CountryCode string `json:"country_code"`
 	}
 	if err := json.Unmarshal(body, &response); err != nil {
-		return Result{}, fmt.Errorf("ip.sb response: %w", err)
+		return Result{Available: true}, fmt.Errorf("ip.sb response: %w", err)
 	}
 	country := NormalizeCountry(response.CountryCode)
 	if country == "" {
-		return Result{}, errors.New("ip.sb: country is missing")
+		return Result{Available: true}, errors.New("ip.sb: country is missing")
 	}
 	return Result{Available: true, Country: country, Source: "ip.sb"}, nil
 }
 
 func detectIPInfo(ctx context.Context, client *http.Client) (Result, error) {
-	body, _, err := get(ctx, client, "https://ipinfo.io/country")
+	body, status, err := get(ctx, client, "https://ipinfo.io/country")
 	if err != nil {
-		return Result{}, fmt.Errorf("ipinfo: %w", err)
+		return Result{Available: status != 0}, fmt.Errorf("ipinfo: %w", err)
 	}
 	country := NormalizeCountry(string(body))
 	if country == "" {
-		return Result{}, errors.New("ipinfo: country is missing")
+		return Result{Available: true}, errors.New("ipinfo: country is missing")
 	}
 	return Result{Available: true, Country: country, Source: "ipinfo"}, nil
 }

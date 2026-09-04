@@ -110,6 +110,8 @@ all
 
 Each cycle checks IPv4 and IPv6 independently. `auto` runs Global probes plus the region detected for each IP family. A manually selected region also includes Global probes. `ai` runs Global probes, the detected region, and AI probes together. `global` is the only regional selection that runs Global probes alone, while `all` runs the complete catalog. If live geolocation is unavailable, the exporter falls back to the installation-time country. Prometheus always reads the last completed snapshot and never triggers outbound probes.
 
+Geolocation sources have independent timeout budgets so one slow source cannot exhaust the fallback requests. If a source responds over HTTP but its country cannot be determined, that IP family still participates in probes; `ip_available` remains `1` while `ip_info` is absent.
+
 ## Prometheus
 
 For Prometheus running on the same server, the minimal scrape configuration is:

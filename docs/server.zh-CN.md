@@ -110,6 +110,8 @@ all
 
 每轮检测会分别判断 IPv4 和 IPv6 出口。`auto` 会运行 Global 项目和各 IP 协议检测到的地区项目；手动选择地区时同样包含 Global 项目；`ai` 会同时运行 Global、服务器地区和 AI 项目。只有 `global` 会单独运行 Global 项目，`all` 则运行完整项目清单。如果实时地区检测不可用，则回退到安装时保存的地区。Prometheus 始终读取上一轮完成的快照，不会触发新的外部检测。
 
+各地区查询来源使用独立的超时预算，首接口缓慢不会耗尽备用请求的时间。如果来源已返回 HTTP 响应，但无法识别国家，该 IP 协议仍参与检测；此时 `ip_available` 为 `1`，而 `ip_info` 缺失。
+
 ## Prometheus 接入
 
 Prometheus 与 Media Exporter 位于同一台服务器时，最小抓取配置如下：

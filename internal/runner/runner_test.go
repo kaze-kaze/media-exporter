@@ -62,6 +62,34 @@ func TestCanceledResultPreservesProbeGroup(t *testing.T) {
 	}
 }
 
+type unknownCountryDetector struct{}
+
+func (unknownCountryDetector) Detect(context.Context, string) (geo.Result, error) {
+	return geo.Result{Available: true}, errors.New("country is missing")
+}
+
+func TestUnknownCountryStillProbesBothFamilies(t *testing.T) {
+	cfg := config.Default()
+	cfg.DetectedCountry = "JP"
+	catalog := []probe.Probe{
+		{ID: "global", Groups: []string{"global"}, IPv4: true, IPv6: true, Check: unlocked},
+		{ID: "japan", Groups: []string{"japan"}, IPv4: true, IPv6: true, Check: unlocked},
+	}
+	snapshot := New(cfg, catalog, unknownCountryDetector{}).RunOnce(context.Background())
+	var got []string
+	for _, result := range snapshot.Results {
+		got = append(got, result.Service+"/"+result.IPVersion)
+	}
+	if want := []string{"global/4", "global/6", "japan/4", "japan/6"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("probes=%v, want %v", got, want)
+	}
+	for _, status := range snapshot.Geo {
+		if !status.Available || status.Country != "" || status.Error == "" {
+			t.Fatalf("unexpected geo status: %+v", status)
+		}
+	}
+}
+
 func unlocked(context.Context, *probe.Client) probe.Outcome {
 	return probe.Outcome{State: probe.StateUnlocked}
 }
