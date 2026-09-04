@@ -15,9 +15,13 @@ The installer verifies Linux, CPU architecture, outbound country, and the servic
 
 1. Downloads the archive matching the current architecture and verifies its SHA-256 checksum.
 2. Creates the non-login `media-exporter` service account.
-3. Installs the binary and configuration; if a service definition already exists, install mode stops and directs the operator to `upgrade`.
+3. Installs the binary and configuration; existing configuration is backed up before replacement.
 4. Installs a systemd or OpenRC service and enables it at boot.
 5. Starts the service and checks the health endpoint over the loopback address; failures include service status and recent logs.
+
+Use a dedicated installation directory. Shared system directories such as `/opt`, `/usr/local`, and their trailing-slash or symlink aliases are rejected before permissions or files change.
+
+If the first installation fails and the service is not running, run the installer again. After a `YES` confirmation, it reuses the existing directory and lets you reconfigure the service, backing up the old configuration first. A running installation is not overwritten; use `upgrade` or `uninstall` instead.
 
 When the listening address is a wildcard (`0.0.0.0`, `::`) or a loopback address, the installer verifies `/-/healthy` over loopback, which the allowlist always contains. When the socket is bound to a specific non-loopback address, the local probe would originate from that same address and the allowlist may reject it, so the installer confirms the service stays active instead and says so.
 The loopback-only default allowlist cannot reach a socket bound exclusively to a non-loopback address, so the installer requires an explicit allowlist in that case.

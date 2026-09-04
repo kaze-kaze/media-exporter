@@ -16,6 +16,7 @@ TEMP_DIR=""
 ACTION="install"
 PURGE="false"
 HEALTH_BASE_URL=""
+REINSTALL_DIR=""
 
 SCRIPT_DIR="$(
     unset CDPATH
@@ -35,7 +36,6 @@ cleanup() {
         rm -f -- "${SELF_COPY}"
     fi
 }
-trap cleanup EXIT
 
 fail_bilingual() {
     if [[ "${ACTION}" == "install" ]]; then
@@ -86,9 +86,9 @@ parse_action() {
     (( $# == 0 )) || fail_bilingual "存在未知参数：$1" "unknown argument: $1"
 }
 
-parse_action "$@"
-
-if (( EUID != 0 )); then
+require_root() {
+    (( EUID == 0 )) && return
+    local installer_copy
     command -v sudo >/dev/null 2>&1 || fail_bilingual "需要 root 权限，且未找到 sudo" "root access is required and sudo was not found"
     installer_copy="$(mktemp /tmp/media-exporter-installer.XXXXXX)" || fail_bilingual "无法创建临时文件" "could not create a temporary file"
     cp -- "${BASH_SOURCE[0]}" "${installer_copy}"
@@ -100,7 +100,7 @@ if (( EUID != 0 )); then
         MEDIA_EXPORTER_SOURCE_DIR="${SOURCE_DIR}" \
         MEDIA_EXPORTER_SELF_COPY="${installer_copy}" \
         bash "${installer_copy}" "$@"
-fi
+}
 
 say() {
     if [[ "${UI_LANG}" == "zh" ]]; then
@@ -338,6 +338,30 @@ valid_install_dir() {
     [[ "${path}" =~ ^/[A-Za-z0-9._/-]+$ && "${path}" != "/" && "/${path#/}/" != *"/../"* ]]
 }
 
+# Resolve spelling variants and existing symlinked parents before checking or
+# changing a directory. Missing child directories are kept for first installs.
+normalize_install_dir() {
+    valid_install_dir "$1" || return 1
+    local part path="" parent suffix=""
+    local -a parts
+    IFS='/' read -r -a parts <<< "$1"
+    for part in "${parts[@]}"; do
+        [[ -z "${part}" || "${part}" == "." ]] || path+="/${part}"
+    done
+    [[ -n "${path}" ]] || return 1
+    parent="${path}"
+    while [[ ! -d "${parent}" ]]; do
+        [[ ! -e "${parent}" && ! -L "${parent}" ]] || return 1
+        suffix="/${parent##*/}${suffix}"
+        parent="${parent%/*}"
+        parent="${parent:-/}"
+    done
+    parent="$(unset CDPATH; cd -- "${parent}" && pwd -P)" || return 1
+    path="${parent%/}${suffix}"
+    valid_install_dir "${path}" || return 1
+    printf '%s' "${path}"
+}
+
 # Rejects the address typos that would otherwise only surface as a failed
 # service start. --check-config remains the authoritative validation.
 valid_listen_host() {
@@ -376,12 +400,30 @@ valid_listen_host() {
 }
 
 safe_purge_dir() {
-    local path="$1"
-    valid_install_dir "${path}" || return 1
-    [[ ! -L "${path}" ]] || return 1
-    case "${path}" in
-        /bin|/boot|/dev|/etc|/home|/lib|/lib32|/lib64|/media|/mnt|/opt|/proc|/root|/run|/sbin|/srv|/sys|/tmp|/usr|/usr/local|/var|/var/lib|/var/log|/var/tmp) return 1 ;;
-    esac
+    local path shared resolved
+    path="$(normalize_install_dir "$1")" || return 1
+    for shared in / /bin /boot /dev /etc /home /lib /lib32 /lib64 /media /mnt /opt /proc /root /run /sbin /srv /sys /tmp \
+        /usr /usr/bin /usr/sbin /usr/lib /usr/lib32 /usr/lib64 /usr/share \
+        /usr/local /usr/local/bin /usr/local/sbin /usr/local/lib /usr/local/share \
+        /var /var/cache /var/lib /var/log /var/opt /var/spool /var/tmp; do
+        [[ "${path}" != "${shared}" ]] || return 1
+        if [[ -d "${shared}" ]] && resolved="$(unset CDPATH; cd -- "${shared}" 2>/dev/null && pwd -P)"; then
+            [[ "${path}" != "${resolved}" ]] || return 1
+        fi
+    done
+    return 0
+}
+
+safe_install_dir() {
+    local path root
+    path="$(normalize_install_dir "$1")" || return 1
+    safe_purge_dir "${path}" || return 1
+    for root in /home /root /run /tmp /var/tmp; do
+        case "${path}" in "${root}"/*) return 1 ;; esac
+        if root="$(normalize_install_dir "${root}" 2>/dev/null)"; then
+            case "${path}" in "${root}"/*) return 1 ;; esac
+        fi
+    done
     return 0
 }
 
@@ -511,7 +553,8 @@ detect_installed_directory() {
     fi
     [[ "${binary_path}" == */media-exporter ]] || die "the service definition has an invalid executable path" "服务定义中的程序路径无效"
     INSTALL_DIR="${binary_path%/media-exporter}"
-    valid_install_dir "${INSTALL_DIR}" || die "the installation directory is unsafe" "安装目录不安全，已拒绝继续操作"
+    INSTALL_DIR="$(normalize_install_dir "${INSTALL_DIR}")" || die "the installation directory is unsafe" "安装目录不安全，已拒绝继续操作"
+    safe_purge_dir "${INSTALL_DIR}" || die "the installation directory is unsafe" "安装目录不安全，已拒绝继续操作"
 
     installed_language="$(read_config_string language)"
     if [[ "${installed_language}" == "zh" ]]; then
@@ -584,6 +627,17 @@ service_is_active() {
     else
         rc-service "${SERVICE_NAME}" status >/dev/null 2>&1
     fi
+}
+
+confirm_reinstall() {
+    detect_installed_directory
+    service_is_active && die "Media Exporter is running; use 'upgrade' or 'uninstall'" "Media Exporter 正在运行，请使用 upgrade 或 uninstall"
+    safe_install_dir "${INSTALL_DIR}" || die "the installation directory is unsafe" "安装目录不安全，已拒绝继续操作"
+    say "The existing service is not running. Reinstall in ${INSTALL_DIR}? The current configuration will be backed up." \
+        "现有服务未运行。是否在 ${INSTALL_DIR} 重新安装？当前配置将先备份。"
+    ask "Type YES to reconfigure and retry: " "输入 YES 重新配置并重试："
+    [[ "${ANSWER}" == "YES" ]] || die "confirmation did not match; nothing was changed" "确认文本不匹配，未修改任何内容"
+    REINSTALL_DIR="${INSTALL_DIR}"
 }
 
 restart_installed_service() {
@@ -746,6 +800,12 @@ run_uninstall() {
     fi
 }
 
+# Sourcing defines helpers only, so regression tests never install a service.
+[[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
+trap cleanup EXIT
+parse_action "$@"
+require_root "$@"
+
 [[ "$(uname -s)" == "Linux" ]] || fail_bilingual "此安装器仅支持 Linux" "this installer supports Linux only"
 detect_service_manager
 
@@ -766,7 +826,7 @@ fi
 
 if { [[ "${SERVICE_MANAGER}" == "systemd" ]] && [[ -f "${SYSTEMD_SERVICE_FILE}" ]]; } ||
     { [[ "${SERVICE_MANAGER}" == "openrc" ]] && [[ -f "${OPENRC_SERVICE_FILE}" ]]; }; then
-    die "Media Exporter is already installed; use 'upgrade' or 'uninstall'" "Media Exporter 已安装，请使用 upgrade 或 uninstall"
+    confirm_reinstall
 fi
 
 detect_architecture
@@ -905,19 +965,14 @@ while true; do
     break
 done
 
-while true; do
+INSTALL_DIR="${REINSTALL_DIR}"
+while [[ -z "${REINSTALL_DIR}" ]]; do
     ask "Installation directory (default /opt/media-exporter): " "服务安装位置（默认 /opt/media-exporter）："
-    INSTALL_DIR="${ANSWER:-/opt/media-exporter}"
-    if [[ "${INSTALL_DIR}" =~ ^/[A-Za-z0-9._/-]+$ && "${INSTALL_DIR}" != "/" && "/${INSTALL_DIR#/}/" != *"/../"* ]]; then
-        case "${INSTALL_DIR}" in
-            /home|/home/*|/root|/root/*|/run|/run/*|/tmp|/tmp/*|/var/tmp|/var/tmp/*)
-                say "Choose a persistent system directory outside home, run and temporary paths." "请选择不位于用户目录、运行目录或临时目录中的持久化系统路径。"
-                continue
-                ;;
-            *) break ;;
-        esac
+    if INSTALL_DIR="$(normalize_install_dir "${ANSWER:-/opt/media-exporter}")" && safe_install_dir "${INSTALL_DIR}"; then
+        break
     fi
-    say "Use an absolute path without spaces or '..'." "请输入不含空格和 '..' 的绝对路径。"
+    say "Choose a dedicated persistent directory, not a shared system, home or temporary directory; spaces and '..' are not allowed." \
+        "请选择独立的持久化目录，不要使用系统公共目录、用户目录或临时目录；路径不能包含空格或 '..'。"
 done
 
 prepare_payload

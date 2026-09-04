@@ -177,7 +177,8 @@ go test ./...
 go test -race ./...
 go vet ./...
 bash -n scripts/install.sh
-shellcheck scripts/install.sh
+bash scripts/install_test.sh
+shellcheck scripts/install.sh scripts/install_test.sh
 ```
 
 提交新的服务探针前，请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。

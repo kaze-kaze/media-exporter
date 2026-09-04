@@ -31,6 +31,7 @@ jobs:
           go vet ./...
           go test ./...
           bash -n scripts/install.sh
+          bash scripts/install_test.sh
 
       - name: Build release archives
         shell: bash

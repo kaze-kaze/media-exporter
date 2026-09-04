@@ -17,12 +17,13 @@ gofmt -w cmd internal
 go vet ./...
 go test -race ./...
 bash -n scripts/install.sh
+bash scripts/install_test.sh
 ```
 
 If ShellCheck is available:
 
 ```bash
-shellcheck scripts/install.sh
+shellcheck scripts/install.sh scripts/install_test.sh
 ```
 
 ## Probe Changes
