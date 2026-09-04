@@ -199,10 +199,15 @@ func checkPeacock(ctx context.Context, client *Client) Outcome {
 	if resp.StatusCode == http.StatusTooManyRequests {
 		return Outcome{State: StateRateLimited, Info: "HTTP 429"}
 	}
+	if isChallengePage(resp.Body) {
+		return Outcome{State: StateBanned, Info: "WAF"}
+	}
 	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusUnavailableForLegalReasons || strings.Contains(strings.ToLower(resp.FinalURL), "unavailable") {
 		return Outcome{State: StateBlocked}
 	}
-	if resp.StatusCode >= 200 && resp.StatusCode < 400 {
+	pageURL, parseErr := url.Parse(resp.FinalURL)
+	if resp.StatusCode == http.StatusOK && parseErr == nil && pageURL.Hostname() == "www.peacocktv.com" &&
+		bodyContains(resp.Body, "ott-peacock-iceberg") && bodyContains(resp.Body, `id="__NEXT_DATA__"`) {
 		return Outcome{State: StateUnlocked, Region: "us"}
 	}
 	return Unexpected(fmt.Sprintf("unexpected Peacock response: HTTP %d", resp.StatusCode))

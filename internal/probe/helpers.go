@@ -28,6 +28,10 @@ func bodyContains(body []byte, values ...string) bool {
 	return false
 }
 
+func isChallengePage(body []byte) bool {
+	return bodyContains(body, "attention required", "cf-chl", "checking your browser", "just a moment", "request blocked", "unusual traffic")
+}
+
 func boolIsTrue(value *bool) bool {
 	return value != nil && *value
 }

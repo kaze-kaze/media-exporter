@@ -6,9 +6,9 @@ import (
 )
 
 func TestChannel4Outcome(t *testing.T) {
-	requireOutcome(t, channel4Outcome(http.StatusOK), StateUnlocked, "gb")
-	requireOutcome(t, channel4Outcome(http.StatusForbidden), StateBlocked, "gb")
-	requireOutcome(t, channel4Outcome(http.StatusBadGateway), StateUnexpected, "")
+	requireOutcome(t, channel4Outcome(http.StatusOK, nil), StateUnexpected, "")
+	requireOutcome(t, channel4Outcome(http.StatusForbidden, nil), StateBlocked, "gb")
+	requireOutcome(t, channel4Outcome(http.StatusBadGateway, nil), StateUnexpected, "")
 }
 
 func TestParseFranceTV(t *testing.T) {

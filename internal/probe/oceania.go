@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -64,7 +65,12 @@ func nineNowOutcome(status int, finalURL string, body []byte) Outcome {
 	if status == http.StatusForbidden {
 		return Outcome{State: StateBanned, Info: "HTTP 403"}
 	}
-	if status >= 200 && status < 400 {
+	if isChallengePage(body) {
+		return Outcome{State: StateBanned, Info: "WAF"}
+	}
+	pageURL, err := url.Parse(finalURL)
+	if status == http.StatusOK && err == nil && pageURL.Hostname() == "login.nine.com.au" &&
+		bodyContains(body, `"clientId":"9now-web"`) && bodyContains(body, "<form") && bodyContains(body, `name="email"`) {
 		return Outcome{State: StateUnlocked, Region: "au"}
 	}
 	return Unexpected(fmt.Sprintf("unexpected 9Now response: HTTP %d", status))

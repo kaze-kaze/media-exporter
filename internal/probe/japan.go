@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/kaze-kaze/media-exporter/internal/geo"
 )
 
 func japanProbes() []Probe {
@@ -171,11 +173,15 @@ func checkAbema(ctx context.Context, client *Client) Outcome {
 		}
 		return outcome
 	}
-	if strings.EqualFold(value.ISOCountryCode, "JP") {
+	country := geo.NormalizeCountry(value.ISOCountryCode)
+	if value.Message == "blocked_location" || value.Message == "anonymous_ip" {
+		return Outcome{State: StateBlocked, Region: strings.ToLower(country)}
+	}
+	if country == "" {
+		return ParseFailure(fmt.Errorf("Abema country is missing or invalid"))
+	}
+	if country == "JP" {
 		return Outcome{State: StateUnlocked, Region: "jp"}
 	}
-	if value.Message == "blocked_location" || value.Message == "anonymous_ip" {
-		return Outcome{State: StateBlocked, Region: strings.ToLower(value.ISOCountryCode)}
-	}
-	return Outcome{State: StateRestricted, Region: strings.ToLower(value.ISOCountryCode), Info: "overseas catalog only"}
+	return Outcome{State: StateRestricted, Region: strings.ToLower(country), Info: "overseas catalog only"}
 }

@@ -20,7 +20,7 @@ func TestNineNowOutcome(t *testing.T) {
 		state  State
 		region string
 	}{
-		{name: "allowed", status: http.StatusOK, url: "https://login.nine.com.au/", state: StateUnlocked, region: "au"},
+		{name: "unrecognized success", status: http.StatusOK, url: "https://login.nine.com.au/", state: StateUnexpected},
 		{name: "blocked page", status: http.StatusForbidden, url: "https://login.nine.com.au/", body: "<title>login.nine.com.au | Geoblocked</title>", state: StateBlocked, region: "au"},
 		{name: "blocked redirect", status: http.StatusOK, url: "https://login.nine.com.au/geoblock", state: StateBlocked, region: "au"},
 		{name: "generic WAF", status: http.StatusForbidden, url: "https://login.nine.com.au/", body: "Access denied", state: StateBanned},

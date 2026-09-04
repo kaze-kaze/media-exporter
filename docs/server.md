@@ -129,6 +129,8 @@ See the [Prometheus integration guide](prometheus.md) for multi-target configura
 
 ## Result States
 
+Probes assess anonymous regional availability, not account entitlements or actual playback. Page-based checks require recognized application markers; unknown pages, missing response fields, and obsolete endpoints are not treated as unlocked. Channel 4 currently has no verified success-response format: explicit blocking is still reported, but an otherwise unrecognized HTTP 200 returns `unexpected`.
+
 | State | Meaning |
 | --- | --- |
 | `unlocked` | The service is available |

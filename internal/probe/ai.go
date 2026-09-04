@@ -28,6 +28,9 @@ func checkChatGPT(ctx context.Context, client *Client) Outcome {
 	if resp.StatusCode == http.StatusTooManyRequests {
 		return Outcome{State: StateRateLimited, Region: optionalTraceRegion(ctx, client, "https://chatgpt.com/cdn-cgi/trace"), Info: "HTTP 429"}
 	}
+	if isChallengePage(resp.Body) {
+		return Outcome{State: StateBanned, Info: "WAF"}
+	}
 	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusUnavailableForLegalReasons {
 		return Outcome{State: StateBlocked, Region: optionalTraceRegion(ctx, client, "https://chatgpt.com/cdn-cgi/trace")}
 	}
@@ -35,13 +38,17 @@ func checkChatGPT(ctx context.Context, client *Client) Outcome {
 		return Unexpected(fmt.Sprintf("unexpected ChatGPT response: HTTP %d", resp.StatusCode))
 	}
 	var value struct {
-		UnsupportedCountry bool `json:"unsupported_country"`
+		UnsupportedCountry    *bool `json:"unsupported_country"`
+		CookieConsentRequired *bool `json:"cookie_consent_required"`
 	}
 	if outcome := decodeJSON(resp.Body, &value); outcome.State != "" {
 		return outcome
 	}
+	if value.UnsupportedCountry == nil && value.CookieConsentRequired == nil {
+		return ParseFailure(fmt.Errorf("ChatGPT compliance fields are missing"))
+	}
 	region := optionalTraceRegion(ctx, client, "https://chatgpt.com/cdn-cgi/trace")
-	if value.UnsupportedCountry || aiRegionRestricted(region) {
+	if boolIsTrue(value.UnsupportedCountry) || aiRegionRestricted(region) {
 		return Outcome{State: StateBlocked, Region: region}
 	}
 	if region == "t1" {
@@ -80,7 +87,7 @@ func checkClaude(ctx context.Context, client *Client) Outcome {
 	if resp.StatusCode == http.StatusTooManyRequests {
 		return Outcome{State: StateRateLimited, Region: region, Info: "HTTP 429"}
 	}
-	if bodyContains(resp.Body, "attention required", "cf-chl", "checking your browser", "just a moment", "request blocked", "unusual traffic") {
+	if isChallengePage(resp.Body) {
 		return Outcome{State: StateBanned, Region: region, Info: "WAF"}
 	}
 	if resp.StatusCode == http.StatusUnavailableForLegalReasons || aiRegionRestricted(region) {

@@ -59,9 +59,6 @@ func checkTving(ctx context.Context, client *Client) Outcome {
 	if bodyContains(resp.Body, "vod_type") {
 		return Outcome{State: StateUnlocked, Region: "kr"}
 	}
-	if resp.StatusCode == http.StatusOK {
-		return Outcome{State: StateBlocked, Region: "kr"}
-	}
 	return Unexpected(fmt.Sprintf("unexpected TVING response: HTTP %d", resp.StatusCode))
 }
 

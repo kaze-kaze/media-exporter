@@ -24,13 +24,14 @@ func checkChannel4(ctx context.Context, client *Client) Outcome {
 	if err != nil {
 		return Failure(err)
 	}
-	return channel4Outcome(resp.StatusCode)
+	return channel4Outcome(resp.StatusCode, resp.Body)
 }
 
-func channel4Outcome(status int) Outcome {
+func channel4Outcome(status int, body []byte) Outcome {
+	if status != http.StatusTooManyRequests && isChallengePage(body) {
+		return Outcome{State: StateBanned, Info: "WAF"}
+	}
 	switch status {
-	case http.StatusOK:
-		return Outcome{State: StateUnlocked, Region: "gb"}
 	case http.StatusForbidden, http.StatusUnavailableForLegalReasons:
 		return Outcome{State: StateBlocked, Region: "gb"}
 	case http.StatusTooManyRequests:
@@ -145,7 +146,7 @@ func checkITVX(ctx context.Context, client *Client) Outcome {
 	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusUnavailableForLegalReasons || bodyContains(resp.Body, "Outside Of Allowed Geographic Region") {
 		return Outcome{State: StateBlocked, Region: "gb"}
 	}
-	if resp.StatusCode == http.StatusNotFound || bodyContains(resp.Body, "Playlist", "#EXTM3U") {
+	if resp.StatusCode == http.StatusOK && strings.HasPrefix(strings.TrimSpace(string(resp.Body)), "#EXTM3U") {
 		return Outcome{State: StateUnlocked, Region: "gb"}
 	}
 	return Unexpected(fmt.Sprintf("unexpected ITVX response: HTTP %d", resp.StatusCode))
@@ -164,7 +165,7 @@ func checkZDF(ctx context.Context, client *Client) Outcome {
 	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusUnavailableForLegalReasons {
 		return Outcome{State: StateBlocked, Region: "de"}
 	}
-	if resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusNotFound {
+	if resp.StatusCode == http.StatusOK && !isChallengePage(resp.Body) {
 		return Outcome{State: StateUnlocked, Region: "de"}
 	}
 	return Unexpected(fmt.Sprintf("unexpected ZDF response: HTTP %d", resp.StatusCode))
