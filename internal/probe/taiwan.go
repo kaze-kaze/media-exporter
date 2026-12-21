@@ -12,53 +12,9 @@ func taiwanProbes() []Probe {
 	return []Probe{
 		{ID: "hami_video", Name: "Hami Video", Groups: []string{"taiwan"}, IPv4: true, IPv6: false, Check: checkHamiVideo},
 		{ID: "ofiii", Name: "Ofiii", Groups: []string{"taiwan"}, IPv4: true, IPv6: false, Check: checkOfiii},
-		{ID: "kktv", Name: "KKTV", Groups: []string{"taiwan"}, IPv4: true, IPv6: false, Check: checkKKTV},
 		{ID: "myvideo", Name: "MyVideo", Groups: []string{"taiwan"}, IPv4: true, IPv6: false, Check: checkMyVideo},
 		{ID: "friday_video", Name: "Friday Video", Groups: []string{"taiwan"}, IPv4: true, IPv6: false, Check: checkFridayVideo},
 	}
-}
-
-func checkKKTV(ctx context.Context, client *Client) Outcome {
-	resp, err := client.Get(ctx, "https://api.kktv.me/v3/ipcheck", map[string]string{"Accept": "application/json"})
-	if err != nil {
-		return Failure(err)
-	}
-	if outcome, ok := statusOutcome(resp.StatusCode); ok {
-		return outcome
-	}
-	if resp.StatusCode == http.StatusForbidden {
-		return Outcome{State: StateBanned, Info: "HTTP 403"}
-	}
-	return parseKKTV(resp.Body)
-}
-
-func parseKKTV(body []byte) Outcome {
-	var value struct {
-		Status struct {
-			Type string `json:"type"`
-		} `json:"status"`
-		Data struct {
-			Country   string `json:"country"`
-			IsAllowed *bool  `json:"is_allowed"`
-		} `json:"data"`
-	}
-	if outcome := decodeJSON(body, &value); outcome.State != "" {
-		return outcome
-	}
-	if !strings.EqualFold(strings.TrimSpace(value.Status.Type), "OK") {
-		return Unexpected(fmt.Sprintf("unexpected KKTV status %q", value.Status.Type))
-	}
-	region := strings.ToLower(strings.TrimSpace(value.Data.Country))
-	if region == "" {
-		return ParseFailure(fmt.Errorf("KKTV country is missing"))
-	}
-	if value.Data.IsAllowed == nil {
-		return ParseFailure(fmt.Errorf("KKTV allowance flag is missing"))
-	}
-	if *value.Data.IsAllowed {
-		return Outcome{State: StateUnlocked, Region: region}
-	}
-	return Outcome{State: StateBlocked, Region: region}
 }
 
 func checkMyVideo(ctx context.Context, client *Client) Outcome {

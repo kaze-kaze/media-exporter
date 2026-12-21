@@ -54,15 +54,15 @@ func TestCatalogContainsApprovedProbes(t *testing.T) {
 		"philo", "sling_tv", "cbc_gem",
 		"channel_4", "france_tv", "canal_plus",
 		"hoy_tv",
-		"kktv", "myvideo", "friday_video",
+		"myvideo", "friday_video",
 		"nhk_plus", "tver", "dmm_tv", "fod",
 		"kbs_domestic",
 		"bilibili_sea",
 		"ten_play", "nine_now",
 	}
 	catalog := Catalog()
-	if len(catalog) != 43 {
-		t.Fatalf("Catalog() contains %d probes, want 43", len(catalog))
+	if len(catalog) != 42 {
+		t.Fatalf("Catalog() contains %d probes, want 42", len(catalog))
 	}
 	seen := make(map[string]bool, len(catalog))
 	for _, item := range catalog {

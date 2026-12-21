@@ -33,7 +33,7 @@ Media Exporter is a lightweight Prometheus exporter that monitors regional avail
 | Japan | Abema, NHK+, TVer, DMM TV, FOD |
 | Korea | TVING, Coupang Play, KBS Domestic |
 | Hong Kong | MyTVSuper, ViuTV, HOY TV |
-| Taiwan | Hami Video, Ofiii, KKTV, MyVideo, Friday Video |
+| Taiwan | Hami Video, Ofiii, MyVideo, Friday Video |
 | Southeast Asia | meWATCH, Viu, Bilibili SEA |
 | Oceania | ABC iview, SBS on Demand, 10 Play, 9Now |
 | AI | ChatGPT, Gemini, Claude |

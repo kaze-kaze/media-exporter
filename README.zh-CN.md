@@ -33,7 +33,7 @@ Media Exporter 是一个面向 Prometheus 的轻量级流媒体与 AI 服务区�
 | 日本 | Abema、NHK+、TVer、DMM TV、FOD |
 | 韩国 | TVING、Coupang Play、KBS Domestic |
 | 香港 | MyTVSuper、ViuTV、HOY TV |
-| 台湾 | Hami Video、Ofiii、KKTV、MyVideo、Friday Video |
+| 台湾 | Hami Video、Ofiii、MyVideo、Friday Video |
 | 东南亚 | meWATCH、Viu、Bilibili SEA |
 | 大洋洲 | ABC iview、SBS on Demand、10 Play、9Now |
 | AI | ChatGPT、Gemini、Claude |

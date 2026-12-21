@@ -5,24 +5,6 @@ import (
 	"testing"
 )
 
-func TestParseKKTV(t *testing.T) {
-	tests := []struct {
-		name   string
-		body   string
-		state  State
-		region string
-	}{
-		{name: "allowed", body: "{\"status\":{\"type\":\"OK\"},\"data\":{\"country\":\"TW\",\"is_allowed\":true}}", state: StateUnlocked, region: "tw"},
-		{name: "blocked", body: "{\"status\":{\"type\":\"OK\"},\"data\":{\"country\":\"US\",\"is_allowed\":false}}", state: StateBlocked, region: "us"},
-		{name: "missing flag", body: "{\"status\":{\"type\":\"OK\"},\"data\":{\"country\":\"TW\"}}", state: StateParseError},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			requireOutcome(t, parseKKTV([]byte(tt.body)), tt.state, tt.region)
-		})
-	}
-}
-
 func TestMyVideoOutcome(t *testing.T) {
 	tests := []struct {
 		name   string
