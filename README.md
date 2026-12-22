@@ -118,6 +118,27 @@ cp config.example.json config.json
 ./media-exporter --config ./config.json
 ```
 
+## Optional Rechecks and Public IP Watch
+
+Two settings in `config.json`, both `false` by default and available since v0.3.0, shorten the time between a change and an accurate result without raising the monitoring frequency:
+
+| Field | Effect when `true` |
+| --- | --- |
+| `recheck_failures` | A service that turns `restricted`, `blocked`, or `banned` is probed once more right away. If the second probe is unlocked, the first result is discarded; an ongoing failure is not rechecked every cycle |
+| `watch_public_ip` | The public IPv4 address is looked up about once a minute through `https://www.cloudflare.com/cdn-cgi/trace`. When it changes, a full cycle starts right away and the interval restarts from there. Leave it off on servers whose outbound address keeps rotating |
+
+They add three metrics:
+
+| Metric | Type | Meaning |
+| --- | --- | --- |
+| `media_exporter_probe_failure_streak` | gauge | Consecutive `restricted`, `blocked`, or `banned` results per service and IP version; always exported |
+| `media_exporter_public_ip_since_timestamp_seconds` | gauge | Since when the current public IPv4 address has been seen; only with `watch_public_ip` |
+| `media_exporter_public_ip_changes_total` | counter | Public IPv4 address changes since the exporter started; only with `watch_public_ip` |
+
+The address itself never appears in metrics or logs.
+
+> Unknown configuration fields are rejected, so releases before v0.3.0 do not start with these settings. Upgrade the binary first and edit `config.json` afterwards; to go back, remove the settings first and then replace the binary.
+
 ## HTTP Endpoints
 
 - `/metrics` — Prometheus text exposition format.

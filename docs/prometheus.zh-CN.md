@@ -158,7 +158,7 @@ time() - media_exporter_last_probe_timestamp_seconds{job="media-exporter"}
 
 ## 指标说明
 
-当前所有指标类型均为 gauge。
+除 `media_exporter_public_ip_changes_total` 为 counter 外，其余指标类型均为 gauge。
 
 | 指标 | 标签 | 含义 |
 | --- | --- | --- |
@@ -173,6 +173,13 @@ time() - media_exporter_last_probe_timestamp_seconds{job="media-exporter"}
 | `media_exporter_probe_success` | `service`、`name`、`probe_group`、`ip_version` | 服务商是否返回了可明确判断的结果 |
 | `media_exporter_probe_duration_seconds` | `service`、`name`、`probe_group`、`ip_version` | 单项服务商检测耗时 |
 | `media_exporter_probe_timestamp_seconds` | `service`、`name`、`probe_group`、`ip_version` | 单项检测开始时的 Unix 时间戳 |
+| `media_exporter_probe_failure_streak` | `service`、`name`、`probe_group`、`ip_version` | 连续多少次为 `restricted`、`blocked` 或 `banned` |
+| `media_exporter_public_ip_since_timestamp_seconds` | — | 从什么时候起看到的是当前公网 IPv4，Unix 时间戳；需要开启 `watch_public_ip` |
+| `media_exporter_public_ip_changes_total` | — | 程序启动以来公网 IPv4 变化的次数；需要开启 `watch_public_ip` |
+
+服务解锁后，`media_exporter_probe_failure_streak` 归 `0`。`timeout`、`rate_limited` 等未能得出结论的结果既不增加也不清零。公网 IPv4 变化会清零 IPv4 的计数，重启程序会清零全部计数。
+
+`media_exporter_public_ip_since_timestamp_seconds` 最初为程序启动的时间。地址变化后，它与新地址上的第一轮结果同时发布，不会提前出现。
 
 `media_exporter_probe_success` 表示“探针是否获得明确结果”，并不表示服务是否可用。`blocked`、`banned` 或 `rate_limited` 都属于可明确识别的响应，因此对应的 success 仍为 `1`。判断服务可用性时应查询 `media_exporter_probe_result`。
 

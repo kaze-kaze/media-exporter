@@ -118,6 +118,27 @@ cp config.example.json config.json
 ./media-exporter --config ./config.json
 ```
 
+## 可选：当场复测与公网 IP 监视
+
+`config.json` 中有两个可选配置项，默认都是 `false`，从 v0.3.0 开始提供。它们不提高监测频率，只缩短从状态变化到得出准确结果的时间：
+
+| 字段 | 设为 `true` 后的行为 |
+| --- | --- |
+| `recheck_failures` | 某项服务变为 `restricted`、`blocked` 或 `banned` 时立即再测一次。第二次测得解锁，则丢弃第一次的结果；持续不可用的服务不会每轮都复测 |
+| `watch_public_ip` | 约每分钟通过 `https://www.cloudflare.com/cdn-cgi/trace` 查询一次公网 IPv4。地址变化后立即开始完整的一轮监测，并从这一轮起重新计算周期。出口地址经常轮换的服务器不要开启 |
+
+相应增加三个指标：
+
+| 指标 | 类型 | 含义 |
+| --- | --- | --- |
+| `media_exporter_probe_failure_streak` | gauge | 每项服务、每种 IP 协议连续多少次为 `restricted`、`blocked` 或 `banned`；始终输出 |
+| `media_exporter_public_ip_since_timestamp_seconds` | gauge | 从什么时候起看到的是当前公网 IPv4；仅在开启 `watch_public_ip` 时输出 |
+| `media_exporter_public_ip_changes_total` | counter | 程序启动以来公网 IPv4 变化的次数；仅在开启 `watch_public_ip` 时输出 |
+
+指标和日志中都不会出现 IP 地址本身。
+
+> 程序会拒绝无法识别的配置字段，因此 v0.3.0 之前的版本读到这两项会无法启动。请先升级程序，再修改 `config.json`；退回旧版本时顺序相反，先删除这两项，再更换程序。
+
 ## HTTP 接口
 
 - `/metrics`：Prometheus 文本指标。

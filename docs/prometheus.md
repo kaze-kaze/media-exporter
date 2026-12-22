@@ -158,7 +158,7 @@ This value shows the age of the last completed snapshot in seconds and should dr
 
 ## Metric Reference
 
-All metrics are gauges.
+All metrics are gauges, except `media_exporter_public_ip_changes_total`, which is a counter.
 
 | Metric | Labels | Meaning |
 | --- | --- | --- |
@@ -173,6 +173,13 @@ All metrics are gauges.
 | `media_exporter_probe_success` | `service`, `name`, `probe_group`, `ip_version` | Whether the provider returned a definitive result |
 | `media_exporter_probe_duration_seconds` | `service`, `name`, `probe_group`, `ip_version` | Duration of the provider probe |
 | `media_exporter_probe_timestamp_seconds` | `service`, `name`, `probe_group`, `ip_version` | Unix timestamp when the provider probe started |
+| `media_exporter_probe_failure_streak` | `service`, `name`, `probe_group`, `ip_version` | Consecutive `restricted`, `blocked`, or `banned` results |
+| `media_exporter_public_ip_since_timestamp_seconds` | — | Unix timestamp since when the current public IPv4 address has been seen; requires `watch_public_ip` |
+| `media_exporter_public_ip_changes_total` | — | Public IPv4 address changes since the exporter started; requires `watch_public_ip` |
+
+`media_exporter_probe_failure_streak` returns to `0` when the service is unlocked. Inconclusive results, such as `timeout` or `rate_limited`, neither add to it nor reset it. A public IPv4 address change clears the IPv4 streaks, and a restart clears all of them.
+
+`media_exporter_public_ip_since_timestamp_seconds` starts at the time the exporter started. After a change, it is published together with the first results measured on the new address, never before them.
 
 `media_exporter_probe_success` describes probe quality, not service availability. A definitive `blocked`, `banned`, or `rate_limited` response still has a success value of `1`. Use `media_exporter_probe_result` when deciding whether a service is available.
 

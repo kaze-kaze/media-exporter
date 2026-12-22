@@ -1,13 +1,16 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/kaze-kaze/media-exporter/internal/config"
+	"github.com/kaze-kaze/media-exporter/internal/geo"
 	"github.com/kaze-kaze/media-exporter/internal/probe"
 	"github.com/kaze-kaze/media-exporter/internal/runner"
 )
@@ -95,5 +98,90 @@ func TestReadyBeforeFirstCycle(t *testing.T) {
 	srv.Handler.ServeHTTP(res, req)
 	if res.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503", res.Code)
+	}
+}
+
+func scrape(t *testing.T, source Source) string {
+	t.Helper()
+	srv, err := New(config.Default(), source, BuildInfo{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "http://example/metrics", nil)
+	req.RemoteAddr = "127.0.0.1:1234"
+	res := httptest.NewRecorder()
+	srv.Handler.ServeHTTP(res, req)
+	return res.Body.String()
+}
+
+func TestFailureStreakAndPublicIPMetrics(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	source := &fakeSource{snapshot: runner.Snapshot{
+		CompletedAt: now,
+		Results: []probe.Result{
+			{Service: "netflix", Name: "Netflix", ProbeGroup: "global", IPVersion: "4", State: probe.StateRestricted, FailureStreak: 2, Timestamp: now},
+			{Service: "netflix", Name: "Netflix", ProbeGroup: "global", IPVersion: "6", State: probe.StateUnlocked, Timestamp: now},
+		},
+	}}
+
+	body := scrape(t, source)
+	for _, want := range []string{
+		"# TYPE media_exporter_probe_failure_streak gauge\n",
+		`media_exporter_probe_failure_streak{service="netflix",name="Netflix",probe_group="global",ip_version="4"} 2` + "\n",
+		`media_exporter_probe_failure_streak{service="netflix",name="Netflix",probe_group="global",ip_version="6"} 0` + "\n",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body=%q, want substring %q", body, want)
+		}
+	}
+	if strings.Contains(body, "media_exporter_public_ip") {
+		t.Errorf("public IP metrics were exported without a watched address: %q", body)
+	}
+
+	source.snapshot.PublicIPSince = now
+	source.snapshot.PublicIPChanges = 3
+	body = scrape(t, source)
+	for _, want := range []string{
+		"# TYPE media_exporter_public_ip_since_timestamp_seconds gauge\nmedia_exporter_public_ip_since_timestamp_seconds 1.7e+09\n",
+		"# TYPE media_exporter_public_ip_changes_total counter\nmedia_exporter_public_ip_changes_total 3\n",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body=%q, want substring %q", body, want)
+		}
+	}
+}
+
+type publicIPDetector struct{}
+
+func (publicIPDetector) Detect(context.Context, string) (geo.Result, error) {
+	return geo.Result{Available: true, Country: "JP", Source: "test"}, nil
+}
+
+func (publicIPDetector) PublicIPv4(context.Context) (netip.Addr, error) {
+	return netip.MustParseAddr("203.0.113.7"), nil
+}
+
+func TestMetricsDoNotExposePublicIP(t *testing.T) {
+	cfg := config.Default()
+	cfg.WatchPublicIP = true
+	catalog := []probe.Probe{{ID: "global", Name: "Global", Groups: []string{"global"}, IPv4: true, Check: func(context.Context, *probe.Client) probe.Outcome {
+		return probe.Outcome{State: probe.StateUnlocked}
+	}}}
+	engine := runner.New(cfg, catalog, publicIPDetector{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go engine.Run(ctx)
+	for deadline := time.Now().Add(5 * time.Second); !engine.Snapshot().Ready(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the first cycle did not complete")
+		}
+	}
+
+	body := scrape(t, engine)
+	if !strings.Contains(body, "media_exporter_public_ip_changes_total 0\n") {
+		t.Errorf("body=%q, want the public IP metrics", body)
+	}
+	if strings.Contains(body, "203.0.113.7") {
+		t.Errorf("body=%q exposes the public IP address", body)
 	}
 }

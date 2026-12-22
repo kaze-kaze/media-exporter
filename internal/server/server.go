@@ -85,6 +85,13 @@ func writeMetrics(w http.ResponseWriter, source Source, build BuildInfo) {
 		writeGauge(w, "media_exporter_last_probe_duration_seconds", snapshot.Duration.Seconds())
 	}
 
+	if !snapshot.PublicIPSince.IsZero() {
+		writeHelp(w, "media_exporter_public_ip_since_timestamp_seconds", "Unix timestamp since when the current public IPv4 address has been seen.", "gauge")
+		writeGauge(w, "media_exporter_public_ip_since_timestamp_seconds", float64(snapshot.PublicIPSince.Unix()))
+		writeHelp(w, "media_exporter_public_ip_changes_total", "Public IPv4 address changes seen since the exporter started.", "counter")
+		fmt.Fprintf(w, "media_exporter_public_ip_changes_total %d\n", snapshot.PublicIPChanges)
+	}
+
 	writeHelp(w, "media_exporter_ip_available", "Whether an IP family has direct outbound connectivity.", "gauge")
 	writeHelp(w, "media_exporter_ip_info", "Detected outbound country and region group for an IP family.", "gauge")
 	for _, status := range snapshot.Geo {
@@ -99,6 +106,7 @@ func writeMetrics(w http.ResponseWriter, source Source, build BuildInfo) {
 	writeHelp(w, "media_exporter_probe_success", "Whether the probe returned a definitive service status.", "gauge")
 	writeHelp(w, "media_exporter_probe_duration_seconds", "Duration of the service probe.", "gauge")
 	writeHelp(w, "media_exporter_probe_timestamp_seconds", "Unix timestamp when the service probe started.", "gauge")
+	writeHelp(w, "media_exporter_probe_failure_streak", "Consecutive restricted, blocked, or banned results; inconclusive results neither add nor reset.", "gauge")
 	for _, result := range snapshot.Results {
 		common := "service=" + quoteLabel(result.Service) +
 			",name=" + quoteLabel(result.Name) +
@@ -108,6 +116,7 @@ func writeMetrics(w http.ResponseWriter, source Source, build BuildInfo) {
 		fmt.Fprintf(w, "media_exporter_probe_success{%s} %s\n", common, formatFloat(boolFloat(result.ProbeSucceeded())))
 		fmt.Fprintf(w, "media_exporter_probe_duration_seconds{%s} %s\n", common, formatFloat(result.Duration.Seconds()))
 		fmt.Fprintf(w, "media_exporter_probe_timestamp_seconds{%s} %d\n", common, result.Timestamp.Unix())
+		fmt.Fprintf(w, "media_exporter_probe_failure_streak{%s} %d\n", common, result.FailureStreak)
 	}
 }
 

@@ -90,6 +90,10 @@ bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/do
 | `allowlist` | IPv4、IPv6、单 IP 或 CIDR 列表 |
 | `concurrency` | 同时运行的探针数量，默认 4 |
 | `request_timeout_seconds` | 单个探针超时，默认 12 秒 |
+| `recheck_failures` | 可选，默认 `false`，v0.3.0 起提供。服务变为 `restricted`、`blocked` 或 `banned` 时立即再测一次 |
+| `watch_public_ip` | 可选，默认 `false`，v0.3.0 起提供。约每分钟查询一次公网 IPv4，变化后立即开始一轮监测 |
+
+v0.3.0 之前的版本会拒绝最后两个字段并无法启动。请先升级程序再添加；退回旧版本前先删除这两个字段。
 
 可用的 `selection`：
 
