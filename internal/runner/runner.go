@@ -93,14 +93,26 @@ func New(cfg config.Config, catalog []probe.Probe, detector Detector) *Runner {
 
 func (r *Runner) Run(ctx context.Context) {
 	due := true
+	var finished *Snapshot
 	cycle := time.NewTimer(r.cfg.Interval())
 	defer cycle.Stop()
-	for ctx.Err() == nil {
-		if r.publicIPChanged(ctx) || due {
-			r.runAndStore(ctx)
-			due = false
+	for {
+		if r.publicIPChanged(ctx) {
+			due = true
+			finished = nil // its results may mix both addresses
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		if finished != nil {
+			r.publish(*finished)
+			finished = nil
+		}
+		if due {
+			snapshot := r.runCycle(ctx)
+			finished, due = &snapshot, false
 			cycle.Reset(r.cfg.Interval())
-			continue // the address may have changed during the cycle
+			continue
 		}
 		var ipCheck <-chan time.Time
 		if r.cfg.WatchPublicIP {
@@ -146,7 +158,7 @@ func (r *Runner) publicIPChanged(ctx context.Context) bool {
 }
 
 func (r *Runner) RunOnce(ctx context.Context) Snapshot {
-	return r.runAndStore(ctx)
+	return r.publish(r.runCycle(ctx))
 }
 
 func (r *Runner) Snapshot() Snapshot {
@@ -159,16 +171,25 @@ func (r *Runner) Running() bool {
 	return r.running.Load()
 }
 
-func (r *Runner) runAndStore(ctx context.Context) Snapshot {
+func (r *Runner) runCycle(ctx context.Context) Snapshot {
 	r.runMu.Lock()
 	defer r.runMu.Unlock()
 	r.running.Store(true)
 	defer r.running.Store(false)
+	return r.collect(ctx)
+}
 
-	snapshot := r.collect(ctx)
+// publish makes the results of a finished cycle visible, together with the
+// public IP state they were measured under.
+func (r *Runner) publish(snapshot Snapshot) Snapshot {
+	r.runMu.Lock()
+	snapshot.PublicIPSince = r.publicIPSince
+	snapshot.PublicIPChanges = r.publicIPChanges
+	r.runMu.Unlock()
+
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.last = cloneSnapshot(snapshot)
-	r.mu.Unlock()
 	return snapshot
 }
 
@@ -205,9 +226,6 @@ func (r *Runner) collect(ctx context.Context) Snapshot {
 		Duration:    completed.Sub(started),
 		Results:     collected,
 		Geo:         geoStatuses,
-
-		PublicIPSince:   r.publicIPSince,
-		PublicIPChanges: r.publicIPChanges,
 	}
 }
 

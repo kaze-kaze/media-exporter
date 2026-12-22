@@ -60,9 +60,11 @@ func (s *script) callTimes() []time.Duration {
 }
 
 // watchDetector reports direct connectivity for the given families and a public
-// IPv4 address that tests can change. An empty address fails the lookup.
+// IPv4 address that tests can change. An empty address fails the lookup, which
+// takes delay.
 type watchDetector struct {
 	families string
+	delay    time.Duration
 
 	mu      sync.Mutex
 	address string
@@ -78,7 +80,12 @@ func (d *watchDetector) Detect(_ context.Context, ipVersion string) (geo.Result,
 	return geo.Result{}, errors.New("unavailable")
 }
 
-func (d *watchDetector) PublicIPv4(context.Context) (netip.Addr, error) {
+func (d *watchDetector) PublicIPv4(ctx context.Context) (netip.Addr, error) {
+	select {
+	case <-ctx.Done():
+		return netip.Addr{}, ctx.Err()
+	case <-time.After(d.delay):
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.lookups++
@@ -260,7 +267,10 @@ func TestPublicIPChangeRestartsTheInterval(t *testing.T) {
 
 func TestPublicIPChangeIsPublishedWithItsResults(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := newScript(5*time.Second, map[string][]probe.State{"4": {probe.StateBlocked}, "6": {probe.StateBlocked}})
+		s := newScript(5*time.Second, map[string][]probe.State{
+			"4": {probe.StateBlocked, probe.StateBlocked, probe.StateRestricted},
+			"6": {probe.StateBlocked},
+		})
 		detector := &watchDetector{families: "46", address: oldIP}
 		r := startWatch(t, s, detector)
 
@@ -288,24 +298,68 @@ func TestPublicIPChangeIsPublishedWithItsResults(t *testing.T) {
 		if got := after.Results; got[0].FailureStreak != 2 || got[1].FailureStreak != 3 {
 			t.Errorf("streaks: IPv4=%d IPv6=%d, want 2 and 3", got[0].FailureStreak, got[1].FailureStreak)
 		}
+		if got := after.Results[0]; got.State != probe.StateRestricted || got.Timestamp.Sub(s.epoch) < 75*time.Second {
+			t.Errorf("IPv4 result is not from the new address: %+v", got)
+		}
 		wantCalls(t, s, 0, 5*time.Second, 70*time.Second, 75*time.Second)
 	})
 }
 
-func TestPublicIPChangeDuringCycleStartsAnother(t *testing.T) {
+// A failure on the old address and its recheck on the new one must never be
+// published as two failures in a row.
+func TestPublicIPChangeDuringCycleDiscardsItsResults(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := newScript(10*time.Second, map[string][]probe.State{"4": {probe.StateUnlocked}})
+		s := newScript(10*time.Second, map[string][]probe.State{
+			"4": {probe.StateUnlocked, probe.StateBlocked, probe.StateBlocked, probe.StateUnlocked},
+		})
 		detector := &watchDetector{families: "4", address: oldIP}
 		r := startWatch(t, s, detector)
 
-		sleepUntil(s, 5*time.Second)
+		sleepUntil(s, time.Minute)
+		before := r.Snapshot()
+		if !before.Ready() {
+			t.Fatal("the first cycle was not published")
+		}
+
+		// The second cycle probes at 30m10s and rechecks at 30m20s.
+		sleepUntil(s, 30*time.Minute+15*time.Second)
 		detector.set(newIP)
-		sleepUntil(s, 15*time.Second)
-		wantPublicIP(t, r, s, 0, 0)
-		sleepUntil(s, 25*time.Second)
-		wantPublicIP(t, r, s, 10*time.Second, 1)
-		sleepUntil(s, 30*time.Minute)
-		wantCalls(t, s, 0, 10*time.Second)
+		sleepUntil(s, 30*time.Minute+39*time.Second)
+		if got := r.Snapshot(); !reflect.DeepEqual(got, before) {
+			t.Errorf("published results from two addresses: %+v", got)
+		}
+
+		sleepUntil(s, 30*time.Minute+40*time.Second)
+		wantPublicIP(t, r, s, 30*time.Minute+30*time.Second, 1)
+		if got := r.Snapshot().Results[0]; got.State != probe.StateUnlocked || got.FailureStreak != 0 {
+			t.Errorf("state=%s streak=%d, want unlocked and 0", got.State, got.FailureStreak)
+		}
+		wantCalls(t, s, 0, 30*time.Minute+10*time.Second, 30*time.Minute+20*time.Second, 30*time.Minute+30*time.Second)
+	})
+}
+
+// Shutting down while the address is looked up must neither probe nor publish.
+func TestStopDuringPublicIPLookup(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := config.Default()
+		cfg.WatchPublicIP = true
+		s := newScript(0, map[string][]probe.State{"4": {probe.StateUnlocked}})
+		detector := &watchDetector{families: "4", address: oldIP, delay: 5 * time.Second}
+		r := New(cfg, []probe.Probe{s.probe("service")}, detector)
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() { r.Run(ctx); close(done) }()
+
+		// The first cycle waits for the lookup; the next is due 30 minutes later.
+		sleepUntil(s, 30*time.Minute+4*time.Second)
+		before := r.Snapshot()
+		sleepUntil(s, 30*time.Minute+6*time.Second)
+		cancel()
+		<-done
+		wantCalls(t, s, 5*time.Second)
+		if got := r.Snapshot(); !reflect.DeepEqual(got, before) {
+			t.Errorf("snapshot changed while stopping: %+v", got)
+		}
 	})
 }
 
