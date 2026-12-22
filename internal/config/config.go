@@ -46,6 +46,8 @@ type Config struct {
 	Allowlist             []string `json:"allowlist"`
 	Concurrency           int      `json:"concurrency"`
 	RequestTimeoutSeconds int      `json:"request_timeout_seconds"`
+	RecheckFailures       bool     `json:"recheck_failures,omitempty"`
+	WatchPublicIP         bool     `json:"watch_public_ip,omitempty"`
 }
 
 func Default() Config {

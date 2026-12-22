@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"reflect"
 	"testing"
 
@@ -11,7 +12,14 @@ import (
 	"github.com/kaze-kaze/media-exporter/internal/probe"
 )
 
-type fakeDetector struct{}
+// noPublicIP completes the Detector interface for tests that do not watch it.
+type noPublicIP struct{}
+
+func (noPublicIP) PublicIPv4(context.Context) (netip.Addr, error) {
+	return netip.Addr{}, errors.New("not watched")
+}
+
+type fakeDetector struct{ noPublicIP }
 
 func (fakeDetector) Detect(_ context.Context, ipVersion string) (geo.Result, error) {
 	if ipVersion == "4" {
@@ -62,7 +70,7 @@ func TestCanceledResultPreservesProbeGroup(t *testing.T) {
 	}
 }
 
-type unknownCountryDetector struct{}
+type unknownCountryDetector struct{ noPublicIP }
 
 func (unknownCountryDetector) Detect(context.Context, string) (geo.Result, error) {
 	return geo.Result{Available: true}, errors.New("country is missing")

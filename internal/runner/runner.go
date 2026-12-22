@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -13,8 +14,11 @@ import (
 	"github.com/kaze-kaze/media-exporter/internal/probe"
 )
 
+const publicIPCheckInterval = time.Minute
+
 type Detector interface {
 	Detect(context.Context, string) (geo.Result, error)
+	PublicIPv4(context.Context) (netip.Addr, error)
 }
 
 type GeoStatus struct {
@@ -32,6 +36,11 @@ type Snapshot struct {
 	Duration    time.Duration
 	Results     []probe.Result
 	Geo         []GeoStatus
+
+	// PublicIPSince is zero when the public IPv4 address is not watched or has
+	// not been seen yet.
+	PublicIPSince   time.Time
+	PublicIPChanges int
 }
 
 func (s Snapshot) Ready() bool {
@@ -39,14 +48,31 @@ func (s Snapshot) Ready() bool {
 }
 
 type Runner struct {
-	cfg      config.Config
-	catalog  []probe.Probe
-	detector Detector
+	cfg       config.Config
+	catalog   []probe.Probe
+	detector  Detector
+	startedAt time.Time
 
-	runMu   sync.Mutex
+	// runMu also guards the state carried from one cycle to the next.
+	runMu           sync.Mutex
+	streaks         map[streakKey]int
+	publicIP        netip.Addr
+	publicIPSince   time.Time
+	publicIPChanges int
+
 	running atomic.Bool
 	mu      sync.RWMutex
 	last    Snapshot
+}
+
+type streakKey struct {
+	service   string
+	ipVersion string
+}
+
+type task struct {
+	item      probe.Probe
+	ipVersion string
 }
 
 func New(cfg config.Config, catalog []probe.Probe, detector Detector) *Runner {
@@ -56,23 +82,67 @@ func New(cfg config.Config, catalog []probe.Probe, detector Detector) *Runner {
 	if detector == nil {
 		detector = geo.NewDetector(minDuration(cfg.RequestTimeout(), 6*time.Second))
 	}
-	return &Runner{cfg: cfg, catalog: append([]probe.Probe(nil), catalog...), detector: detector}
+	return &Runner{
+		cfg:       cfg,
+		catalog:   append([]probe.Probe(nil), catalog...),
+		detector:  detector,
+		startedAt: time.Now(),
+		streaks:   make(map[streakKey]int),
+	}
 }
 
 func (r *Runner) Run(ctx context.Context) {
-	for {
-		if ctx.Err() != nil {
-			return
+	due := true
+	cycle := time.NewTimer(r.cfg.Interval())
+	defer cycle.Stop()
+	for ctx.Err() == nil {
+		if r.publicIPChanged(ctx) || due {
+			r.runAndStore(ctx)
+			due = false
+			cycle.Reset(r.cfg.Interval())
+			continue // the address may have changed during the cycle
 		}
-		r.runAndStore(ctx)
-		timer := time.NewTimer(r.cfg.Interval())
+		var ipCheck <-chan time.Time
+		if r.cfg.WatchPublicIP {
+			ipCheck = time.After(publicIPCheckInterval)
+		}
 		select {
 		case <-ctx.Done():
-			timer.Stop()
-			return
-		case <-timer.C:
+		case <-cycle.C:
+			due = true
+		case <-ipCheck:
 		}
 	}
+}
+
+// publicIPChanged looks the public IPv4 address up and reports whether it
+// differs from the last one seen. The new state only becomes visible in the
+// snapshot of the next cycle, together with results measured on that address.
+func (r *Runner) publicIPChanged(ctx context.Context) bool {
+	if !r.cfg.WatchPublicIP {
+		return false
+	}
+	addr, err := r.detector.PublicIPv4(ctx)
+	if err != nil || addr == r.publicIP {
+		return false
+	}
+
+	r.runMu.Lock()
+	defer r.runMu.Unlock()
+	first := !r.publicIP.IsValid()
+	r.publicIP = addr
+	if first {
+		r.publicIPSince = r.startedAt
+		return false
+	}
+	r.publicIPSince = time.Now()
+	r.publicIPChanges++
+	for key := range r.streaks {
+		if key.ipVersion == "4" {
+			delete(r.streaks, key)
+		}
+	}
+	return true
 }
 
 func (r *Runner) RunOnce(ctx context.Context) Snapshot {
@@ -107,10 +177,6 @@ func (r *Runner) collect(ctx context.Context) Snapshot {
 	geoStatuses := r.detectGeo(ctx)
 	families := availableFamilies(geoStatuses)
 
-	type task struct {
-		item      probe.Probe
-		ipVersion string
-	}
 	tasks := make([]task, 0, len(r.catalog)*len(families))
 	for _, ipVersion := range families {
 		detectedGroup := r.groupForFamily(geoStatuses, ipVersion)
@@ -119,31 +185,8 @@ func (r *Runner) collect(ctx context.Context) Snapshot {
 		}
 	}
 
-	results := make(chan probe.Result, len(tasks))
-	semaphore := make(chan struct{}, r.cfg.Concurrency)
-	var wg sync.WaitGroup
-	for _, current := range tasks {
-		current := current
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			select {
-			case semaphore <- struct{}{}:
-				defer func() { <-semaphore }()
-			case <-ctx.Done():
-				results <- canceledResult(current.item, current.ipVersion, ctx.Err())
-				return
-			}
-			results <- probe.Execute(ctx, current.item, current.ipVersion, r.cfg.RequestTimeout())
-		}()
-	}
-	wg.Wait()
-	close(results)
-
-	collected := make([]probe.Result, 0, len(tasks))
-	for result := range results {
-		collected = append(collected, result)
-	}
+	collected := r.execute(ctx, tasks)
+	r.countFailures(ctx, tasks, collected)
 	order := make(map[string]int, len(r.catalog))
 	for index, item := range r.catalog {
 		order[item.ID] = index
@@ -162,7 +205,79 @@ func (r *Runner) collect(ctx context.Context) Snapshot {
 		Duration:    completed.Sub(started),
 		Results:     collected,
 		Geo:         geoStatuses,
+
+		PublicIPSince:   r.publicIPSince,
+		PublicIPChanges: r.publicIPChanges,
 	}
+}
+
+// execute runs the tasks under the concurrency limit and returns their results
+// in the same order.
+func (r *Runner) execute(ctx context.Context, tasks []task) []probe.Result {
+	results := make([]probe.Result, len(tasks))
+	semaphore := make(chan struct{}, r.cfg.Concurrency)
+	var wg sync.WaitGroup
+	for index, current := range tasks {
+		index, current := index, current
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case semaphore <- struct{}{}:
+				defer func() { <-semaphore }()
+			case <-ctx.Done():
+				results[index] = canceledResult(current.item, current.ipVersion, ctx.Err())
+				return
+			}
+			results[index] = probe.Execute(ctx, current.item, current.ipVersion, r.cfg.RequestTimeout())
+		}()
+	}
+	wg.Wait()
+	return results
+}
+
+// countFailures updates the failure streaks from the results of one cycle.
+// With recheck_failures, a service that starts failing is probed once more, and
+// the second result replaces the first unless it is inconclusive.
+func (r *Runner) countFailures(ctx context.Context, tasks []task, results []probe.Result) {
+	var rechecks []int
+	for index, result := range results {
+		if r.countResult(result) == 1 && result.Failed() && r.cfg.RecheckFailures {
+			rechecks = append(rechecks, index)
+		}
+	}
+
+	repeated := make([]task, 0, len(rechecks))
+	for _, index := range rechecks {
+		repeated = append(repeated, tasks[index])
+	}
+	for position, result := range r.execute(ctx, repeated) {
+		r.countResult(result)
+		if result.Failed() || result.State == probe.StateUnlocked {
+			results[rechecks[position]] = result
+		}
+	}
+
+	for index := range results {
+		results[index].FailureStreak = r.streaks[keyOf(results[index])]
+	}
+}
+
+// countResult applies one result to its streak and returns the new length.
+// Inconclusive results leave the streak alone.
+func (r *Runner) countResult(result probe.Result) int {
+	key := keyOf(result)
+	switch {
+	case result.State == probe.StateUnlocked:
+		delete(r.streaks, key)
+	case result.Failed():
+		r.streaks[key]++
+	}
+	return r.streaks[key]
+}
+
+func keyOf(result probe.Result) streakKey {
+	return streakKey{service: result.Service, ipVersion: result.IPVersion}
 }
 
 func (r *Runner) detectGeo(ctx context.Context) []GeoStatus {

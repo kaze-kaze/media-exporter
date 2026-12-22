@@ -57,6 +57,9 @@ type Result struct {
 	Error      string
 	Duration   time.Duration
 	Timestamp  time.Time
+
+	// FailureStreak counts consecutive failures. The runner fills it in.
+	FailureStreak int
 }
 
 type Probe struct {
@@ -150,6 +153,17 @@ func Unexpected(info string) Outcome {
 func (r Result) ProbeSucceeded() bool {
 	switch r.State {
 	case StateUnlocked, StateRestricted, StateBlocked, StateBanned, StateRateLimited:
+		return true
+	default:
+		return false
+	}
+}
+
+// Failed reports whether the provider definitively refused the service.
+// Anything that is neither unlocked nor failed is inconclusive.
+func (r Result) Failed() bool {
+	switch r.State {
+	case StateRestricted, StateBlocked, StateBanned:
 		return true
 	default:
 		return false

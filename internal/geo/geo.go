@@ -6,11 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
 	"github.com/kaze-kaze/media-exporter/internal/netutil"
 )
+
+const cloudflareTraceURL = "https://www.cloudflare.com/cdn-cgi/trace"
 
 type Result struct {
 	Available bool
@@ -33,6 +36,25 @@ func (d *Detector) Detect(ctx context.Context, ipVersion string) (Result, error)
 	client := netutil.NewHTTPClient(ipVersion, d.timeout)
 	defer client.CloseIdleConnections()
 	return d.detect(ctx, client)
+}
+
+// PublicIPv4 returns the address that direct outbound IPv4 connections come from.
+func (d *Detector) PublicIPv4(ctx context.Context) (netip.Addr, error) {
+	client := netutil.NewHTTPClient("4", d.timeout)
+	defer client.CloseIdleConnections()
+	return publicIPv4(ctx, client)
+}
+
+func publicIPv4(ctx context.Context, client *http.Client) (netip.Addr, error) {
+	body, _, err := get(ctx, client, cloudflareTraceURL)
+	if err != nil {
+		return netip.Addr{}, fmt.Errorf("cloudflare: %w", err)
+	}
+	addr := ParseTraceIP(string(body))
+	if !addr.Is4() {
+		return netip.Addr{}, errors.New("cloudflare: IPv4 address is missing")
+	}
+	return addr, nil
 }
 
 func (d *Detector) detect(ctx context.Context, client *http.Client) (Result, error) {
@@ -65,7 +87,7 @@ func (d *Detector) detect(ctx context.Context, client *http.Client) (Result, err
 }
 
 func detectCloudflare(ctx context.Context, client *http.Client) (Result, error) {
-	body, status, err := get(ctx, client, "https://www.cloudflare.com/cdn-cgi/trace")
+	body, status, err := get(ctx, client, cloudflareTraceURL)
 	if err != nil {
 		return Result{Available: status != 0}, fmt.Errorf("cloudflare: %w", err)
 	}
@@ -134,6 +156,17 @@ func ParseTraceCountry(body string) string {
 		}
 	}
 	return ""
+}
+
+// ParseTraceIP returns the zero Addr when the trace has no valid address.
+func ParseTraceIP(body string) netip.Addr {
+	for _, line := range strings.Split(body, "\n") {
+		if value, ok := strings.CutPrefix(strings.TrimSpace(line), "ip="); ok {
+			addr, _ := netip.ParseAddr(value)
+			return addr
+		}
+	}
+	return netip.Addr{}
 }
 
 func NormalizeCountry(value string) string {

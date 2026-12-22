@@ -77,3 +77,41 @@ func TestDetectorStopsWhenParentIsCanceled(t *testing.T) {
 		t.Fatalf("error=%v, want context.Canceled", err)
 	}
 }
+
+func TestPublicIPv4(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		status     int
+		body       string
+		networkErr error
+		want       string
+	}{
+		{name: "IPv4", status: 200, body: "fl=1\nip=192.0.2.1\nloc=JP\n", want: "192.0.2.1"},
+		{name: "IPv6", status: 200, body: "ip=2001:db8::1\n"},
+		{name: "missing", status: 200, body: "<html></html>"},
+		{name: "denied", status: 403, body: "ip=192.0.2.1\n"},
+		{name: "no route", networkErr: errors.New("network unreachable")},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+				if req.URL.String() != "https://www.cloudflare.com/cdn-cgi/trace" {
+					t.Errorf("unexpected request to %s", req.URL)
+				}
+				if tt.networkErr != nil {
+					return nil, tt.networkErr
+				}
+				return testResponse(req, tt.status, tt.body), nil
+			})}
+			addr, err := publicIPv4(context.Background(), client)
+			if tt.want == "" {
+				if err == nil {
+					t.Fatalf("accepted %v", addr)
+				}
+				return
+			}
+			if err != nil || addr.String() != tt.want {
+				t.Fatalf("addr=%v err=%v, want %s", addr, err, tt.want)
+			}
+		})
+	}
+}

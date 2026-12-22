@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -99,5 +100,37 @@ func TestValidateListenHost(t *testing.T) {
 		if !tt.valid && err == nil {
 			t.Errorf("Validate(%q) accepted an unusable bind address", tt.listen)
 		}
+	}
+}
+
+func TestRecheckAndWatchOptions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	cfg := Default()
+	if err := Write(path, cfg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Releases before v0.3.0 reject unknown keys, so defaults must not write them.
+	if strings.Contains(string(data), "recheck_failures") || strings.Contains(string(data), "watch_public_ip") {
+		t.Fatalf("disabled options were written: %s", data)
+	}
+	if cfg, err = Load(path); err != nil || cfg.RecheckFailures || cfg.WatchPublicIP {
+		t.Fatalf("config without the options: %+v, err=%v", cfg, err)
+	}
+
+	if err := os.WriteFile(path, []byte(`{"recheck_failures": true, "watch_public_ip": true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err = Load(path); err != nil || !cfg.RecheckFailures || !cfg.WatchPublicIP {
+		t.Fatalf("config with the options: %+v, err=%v", cfg, err)
+	}
+	if err := Write(path, cfg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := Load(path); err != nil || !reflect.DeepEqual(again, cfg) {
+		t.Fatalf("round trip: %+v, err=%v, want %+v", again, err, cfg)
 	}
 }
