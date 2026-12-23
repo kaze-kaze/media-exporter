@@ -92,8 +92,9 @@ bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/do
 | `request_timeout_seconds` | 单个探针超时，默认 12 秒 |
 | `recheck_failures` | 可选，默认 `false`，v0.3.0 起提供。服务变为 `restricted`、`blocked` 或 `banned` 时立即再测一次 |
 | `watch_public_ip` | 可选，默认 `false`，v0.3.0 起提供。约每分钟查询一次公网 IPv4，变化后立即开始一轮监测 |
+| `retry_inconclusive` | 可选，默认 `false`，v0.4.0 起提供。服务的结果为 `timeout`、`network_error`、`parse_error` 或 `unexpected` 时再测，最多两次 |
 
-v0.3.0 之前的版本会拒绝最后两个字段并无法启动。请先升级程序再添加；退回旧版本前先删除这两个字段。
+早于某个可选字段的版本会拒绝该字段并无法启动。请先升级程序再添加；退回旧版本前先删除该字段。
 
 可用的 `selection`：
 

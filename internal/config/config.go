@@ -48,6 +48,7 @@ type Config struct {
 	RequestTimeoutSeconds int      `json:"request_timeout_seconds"`
 	RecheckFailures       bool     `json:"recheck_failures,omitempty"`
 	WatchPublicIP         bool     `json:"watch_public_ip,omitempty"`
+	RetryInconclusive     bool     `json:"retry_inconclusive,omitempty"`
 }
 
 func Default() Config {

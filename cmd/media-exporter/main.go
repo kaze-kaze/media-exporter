@@ -56,6 +56,7 @@ func run() error {
 
 	logger := log.New(os.Stderr, "media-exporter: ", log.Ldate|log.Ltime|log.LUTC)
 	engine := runner.New(cfg, probe.Catalog(), nil)
+	engine.LogTo(logger)
 	server, err := serverpkg.New(cfg, engine, serverpkg.BuildInfo{Version: version, Commit: commit}, logger)
 	if err != nil {
 		return fmt.Errorf("create HTTP server: %w", err)

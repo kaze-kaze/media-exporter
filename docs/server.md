@@ -92,8 +92,9 @@ bash <(curl -fsSL https://github.com/kaze-kaze/media-exporter/releases/latest/do
 | `request_timeout_seconds` | Per-probe timeout; default 12 seconds |
 | `recheck_failures` | Optional, default `false`, since v0.3.0. Probe a service once more as soon as it turns `restricted`, `blocked`, or `banned` |
 | `watch_public_ip` | Optional, default `false`, since v0.3.0. Look the public IPv4 address up about once a minute and start a cycle when it changes |
+| `retry_inconclusive` | Optional, default `false`, since v0.4.0. Probe a service again, up to twice, when it ends in `timeout`, `network_error`, `parse_error`, or `unexpected` |
 
-Releases before v0.3.0 reject the last two fields and do not start. Upgrade the binary before adding them, and remove them before going back to an older binary.
+Releases older than an optional field reject it and do not start. Upgrade the binary before adding such a field, and remove it before going back to an older binary.
 
 Supported `selection` values:
 

@@ -113,18 +113,19 @@ func TestRecheckAndWatchOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Releases before v0.3.0 reject unknown keys, so defaults must not write them.
-	if strings.Contains(string(data), "recheck_failures") || strings.Contains(string(data), "watch_public_ip") {
+	// Earlier releases reject unknown keys, so defaults must not write them.
+	if strings.Contains(string(data), "recheck_failures") || strings.Contains(string(data), "watch_public_ip") ||
+		strings.Contains(string(data), "retry_inconclusive") {
 		t.Fatalf("disabled options were written: %s", data)
 	}
-	if cfg, err = Load(path); err != nil || cfg.RecheckFailures || cfg.WatchPublicIP {
+	if cfg, err = Load(path); err != nil || cfg.RecheckFailures || cfg.WatchPublicIP || cfg.RetryInconclusive {
 		t.Fatalf("config without the options: %+v, err=%v", cfg, err)
 	}
 
-	if err := os.WriteFile(path, []byte(`{"recheck_failures": true, "watch_public_ip": true}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"recheck_failures": true, "watch_public_ip": true, "retry_inconclusive": true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if cfg, err = Load(path); err != nil || !cfg.RecheckFailures || !cfg.WatchPublicIP {
+	if cfg, err = Load(path); err != nil || !cfg.RecheckFailures || !cfg.WatchPublicIP || !cfg.RetryInconclusive {
 		t.Fatalf("config with the options: %+v, err=%v", cfg, err)
 	}
 	if err := Write(path, cfg, 0o600); err != nil {

@@ -118,16 +118,17 @@ cp config.example.json config.json
 ./media-exporter --config ./config.json
 ```
 
-## 可选：当场复测与公网 IP 监视
+## 可选：当场复测、重试与公网 IP 监视
 
-`config.json` 中有两个可选配置项，默认都是 `false`，从 v0.3.0 开始提供。它们不提高监测频率，只缩短从状态变化到得出准确结果的时间：
+`config.json` 中有三个可选配置项，默认都是 `false`。它们不提高监测频率，只缩短从状态变化到得出准确结果的时间：
 
 | 字段 | 设为 `true` 后的行为 |
 | --- | --- |
-| `recheck_failures` | 某项服务变为 `restricted`、`blocked` 或 `banned` 时立即再测一次。第二次测得解锁，则丢弃第一次的结果；持续不可用的服务不会每轮都复测 |
-| `watch_public_ip` | 约每分钟通过 `https://www.cloudflare.com/cdn-cgi/trace` 查询一次公网 IPv4。地址变化后立即开始完整的一轮监测，并从这一轮起重新计算周期。出口地址经常轮换的服务器不要开启 |
+| `recheck_failures` | 某项服务变为 `restricted`、`blocked` 或 `banned` 时立即再测一次。第二次测得解锁，则丢弃第一次的结果；持续不可用的服务不会每轮都复测。v0.3.0 起提供 |
+| `retry_inconclusive` | 某项服务的结果为 `timeout`、`network_error`、`parse_error` 或 `unexpected` 时，5 秒后再测一次，仍无结论则再过 15 秒测第二次。以第一个有结论的结果为准；都没有结论则保留最初的结果。重试最多使一轮延长 1 分钟；连续三轮没有结论的服务不再重试，直到它测出结论为止。每个重试过的服务都会在日志中记下原因。v0.4.0 起提供 |
+| `watch_public_ip` | 约每分钟通过 `https://www.cloudflare.com/cdn-cgi/trace` 查询一次公网 IPv4。地址变化后立即开始完整的一轮监测，并从这一轮起重新计算周期。出口地址经常轮换的服务器不要开启。v0.3.0 起提供 |
 
-相应增加三个指标：
+相关指标（v0.3.0 起提供）：
 
 | 指标 | 类型 | 含义 |
 | --- | --- | --- |
@@ -137,7 +138,7 @@ cp config.example.json config.json
 
 指标和日志中都不会出现 IP 地址本身。
 
-> 程序会拒绝无法识别的配置字段，因此 v0.3.0 之前的版本读到这两项会无法启动。请先升级程序，再修改 `config.json`；退回旧版本时顺序相反，先删除这两项，再更换程序。
+> 程序会拒绝无法识别的配置字段，因此早于某个配置项的版本读到它会无法启动。请先升级程序，再修改 `config.json`；退回旧版本时顺序相反，先删除旧版本不支持的配置项，再更换程序。
 
 ## HTTP 接口
 

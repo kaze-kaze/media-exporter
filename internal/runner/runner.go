@@ -3,6 +3,8 @@ package runner
 import (
 	"context"
 	"fmt"
+	"io"
+	"log"
 	"net/netip"
 	"sort"
 	"sync"
@@ -14,7 +16,19 @@ import (
 	"github.com/kaze-kaze/media-exporter/internal/probe"
 )
 
-const publicIPCheckInterval = time.Minute
+const (
+	publicIPCheckInterval = time.Minute
+
+	// retryLimit bounds everything retries add to one cycle.
+	retryLimit = time.Minute
+	// lastingCycles is after how many inconclusive cycles in a row a service is
+	// no longer retried.
+	lastingCycles = 3
+)
+
+// retryPauses come before the first and the second retry. They grow because
+// lost DNS queries and network trouble tend to come in bursts.
+var retryPauses = []time.Duration{5 * time.Second, 15 * time.Second}
 
 type Detector interface {
 	Detect(context.Context, string) (geo.Result, error)
@@ -52,10 +66,12 @@ type Runner struct {
 	catalog   []probe.Probe
 	detector  Detector
 	startedAt time.Time
+	logger    *log.Logger
 
 	// runMu also guards the state carried from one cycle to the next.
 	runMu           sync.Mutex
 	streaks         map[streakKey]int
+	inconclusive    map[streakKey]int // published cycles in a row
 	publicIP        netip.Addr
 	publicIPSince   time.Time
 	publicIPChanges int
@@ -83,12 +99,19 @@ func New(cfg config.Config, catalog []probe.Probe, detector Detector) *Runner {
 		detector = geo.NewDetector(minDuration(cfg.RequestTimeout(), 6*time.Second))
 	}
 	return &Runner{
-		cfg:       cfg,
-		catalog:   append([]probe.Probe(nil), catalog...),
-		detector:  detector,
-		startedAt: time.Now(),
-		streaks:   make(map[streakKey]int),
+		cfg:          cfg,
+		catalog:      append([]probe.Probe(nil), catalog...),
+		detector:     detector,
+		startedAt:    time.Now(),
+		logger:       log.New(io.Discard, "", 0),
+		streaks:      make(map[streakKey]int),
+		inconclusive: make(map[streakKey]int),
 	}
+}
+
+// LogTo sends notes about retried probes to logger. Call it before Run.
+func (r *Runner) LogTo(logger *log.Logger) {
+	r.logger = logger
 }
 
 func (r *Runner) Run(ctx context.Context) {
@@ -185,6 +208,7 @@ func (r *Runner) publish(snapshot Snapshot) Snapshot {
 	r.runMu.Lock()
 	snapshot.PublicIPSince = r.publicIPSince
 	snapshot.PublicIPChanges = r.publicIPChanges
+	r.countInconclusive(snapshot.Results)
 	r.runMu.Unlock()
 
 	r.mu.Lock()
@@ -207,6 +231,9 @@ func (r *Runner) collect(ctx context.Context) Snapshot {
 	}
 
 	collected := r.execute(ctx, tasks)
+	if r.cfg.RetryInconclusive {
+		r.retryInconclusive(ctx, tasks, collected)
+	}
 	r.countFailures(ctx, tasks, collected)
 	order := make(map[string]int, len(r.catalog))
 	for index, item := range r.catalog {
@@ -252,6 +279,73 @@ func (r *Runner) execute(ctx context.Context, tasks []task) []probe.Result {
 	}
 	wg.Wait()
 	return results
+}
+
+// retryInconclusive probes services without a clear answer again, up to twice.
+// The first conclusive result replaces the original one; without any, the
+// original stays. It runs before countFailures, so a failure found by a retry
+// counts once and is rechecked like any other.
+func (r *Runner) retryInconclusive(ctx context.Context, tasks []task, results []probe.Result) {
+	var pending []int
+	for index, result := range results {
+		if result.Inconclusive() && r.inconclusive[keyOf(result)] < lastingCycles {
+			pending = append(pending, index)
+		}
+	}
+	retried := make(map[int]probe.Result, len(pending))
+	for _, index := range pending {
+		retried[index] = results[index]
+	}
+
+	retryCtx, cancel := context.WithTimeout(ctx, retryLimit)
+	defer cancel()
+	for _, pause := range retryPauses {
+		if len(pending) == 0 {
+			break
+		}
+		select {
+		case <-retryCtx.Done():
+		case <-time.After(pause):
+		}
+		if retryCtx.Err() != nil {
+			break
+		}
+		repeated := make([]task, 0, len(pending))
+		for _, index := range pending {
+			repeated = append(repeated, tasks[index])
+		}
+		var left []int
+		for position, result := range r.execute(retryCtx, repeated) {
+			if result.Inconclusive() {
+				left = append(left, pending[position])
+			} else {
+				results[pending[position]] = result
+			}
+		}
+		pending = left
+	}
+	if ctx.Err() != nil {
+		return // stopping: the cycle is not published
+	}
+	for index, result := range results {
+		if first, ok := retried[index]; ok {
+			r.logger.Printf("%s IPv%s: %s (%s%s), retried: %s",
+				first.Service, first.IPVersion, first.State, first.Error, first.Info, result.State)
+		}
+	}
+}
+
+// countInconclusive notes for how many published cycles in a row each service
+// has been inconclusive. A public IP change does not clear this: a lasting case
+// would otherwise delay the first results on every new address.
+func (r *Runner) countInconclusive(results []probe.Result) {
+	for _, result := range results {
+		if result.Inconclusive() {
+			r.inconclusive[keyOf(result)]++
+		} else {
+			delete(r.inconclusive, keyOf(result))
+		}
+	}
 }
 
 // countFailures updates the failure streaks from the results of one cycle.

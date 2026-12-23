@@ -118,16 +118,17 @@ cp config.example.json config.json
 ./media-exporter --config ./config.json
 ```
 
-## Optional Rechecks and Public IP Watch
+## Optional Rechecks, Retries, and Public IP Watch
 
-Two settings in `config.json`, both `false` by default and available since v0.3.0, shorten the time between a change and an accurate result without raising the monitoring frequency:
+Three settings in `config.json`, all `false` by default, shorten the time between a change and an accurate result without raising the monitoring frequency:
 
 | Field | Effect when `true` |
 | --- | --- |
-| `recheck_failures` | A service that turns `restricted`, `blocked`, or `banned` is probed once more right away. If the second probe is unlocked, the first result is discarded; an ongoing failure is not rechecked every cycle |
-| `watch_public_ip` | The public IPv4 address is looked up about once a minute through `https://www.cloudflare.com/cdn-cgi/trace`. When it changes, a full cycle starts right away and the interval restarts from there. Leave it off on servers whose outbound address keeps rotating |
+| `recheck_failures` | A service that turns `restricted`, `blocked`, or `banned` is probed once more right away. If the second probe is unlocked, the first result is discarded; an ongoing failure is not rechecked every cycle. Since v0.3.0 |
+| `retry_inconclusive` | A service that ends in `timeout`, `network_error`, `parse_error`, or `unexpected` is probed again after 5 seconds and, if needed, after another 15 seconds. The first conclusive result counts; without one, the original result stays. Retries add at most one minute to a cycle, and a service that stays inconclusive for three cycles in a row is no longer retried until it gives a conclusive result. Each retried service is noted in the log with the reason. Since v0.4.0 |
+| `watch_public_ip` | The public IPv4 address is looked up about once a minute through `https://www.cloudflare.com/cdn-cgi/trace`. When it changes, a full cycle starts right away and the interval restarts from there. Leave it off on servers whose outbound address keeps rotating. Since v0.3.0 |
 
-They add three metrics:
+Related metrics, since v0.3.0:
 
 | Metric | Type | Meaning |
 | --- | --- | --- |
@@ -137,7 +138,7 @@ They add three metrics:
 
 The address itself never appears in metrics or logs.
 
-> Unknown configuration fields are rejected, so releases before v0.3.0 do not start with these settings. Upgrade the binary first and edit `config.json` afterwards; to go back, remove the settings first and then replace the binary.
+> Unknown configuration fields are rejected, so a release older than a setting does not start with it. Upgrade the binary first and edit `config.json` afterwards; to go back, remove the settings first and then replace the binary.
 
 ## HTTP Endpoints
 

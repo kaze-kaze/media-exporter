@@ -111,7 +111,7 @@ func Execute(ctx context.Context, p Probe, ipVersion string, timeout time.Durati
 	result.Info = sanitizeInfo(outcome.Info)
 	result.ErrorKind = outcome.ErrorKind
 	if outcome.Err != nil {
-		result.Error = sanitizeInfo(outcome.Err.Error())
+		result.Error = errorText(outcome.Err)
 	}
 	if result.State == "" {
 		result.State = StateUnexpected
@@ -160,10 +160,21 @@ func (r Result) ProbeSucceeded() bool {
 }
 
 // Failed reports whether the provider definitively refused the service.
-// Anything that is neither unlocked nor failed is inconclusive.
 func (r Result) Failed() bool {
 	switch r.State {
 	case StateRestricted, StateBlocked, StateBanned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Inconclusive reports whether the probe ended without learning anything about
+// the service and may do better on another try. Rate limiting is left out:
+// asking again right away only makes it worse.
+func (r Result) Inconclusive() bool {
+	switch r.State {
+	case StateTimeout, StateNetworkError, StateParseError, StateUnexpected:
 		return true
 	default:
 		return false
@@ -182,6 +193,20 @@ func sanitizeRegion(value string) string {
 		return ""
 	}
 	return value
+}
+
+// localAddress matches the local end of a connection in errors such as
+// "read tcp 192.0.2.1:40000->198.51.100.7:443: connection reset by peer".
+var localAddress = regexp.MustCompile(`\S+->`)
+
+// errorText is the reason of an error without the requested URL, which may be
+// too long to leave room for it, and without the server's own address.
+func errorText(err error) string {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		err = urlErr.Err
+	}
+	return sanitizeInfo(localAddress.ReplaceAllString(err.Error(), ""))
 }
 
 func sanitizeInfo(value string) string {

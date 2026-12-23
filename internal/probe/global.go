@@ -282,7 +282,7 @@ func checkPrimeVideo(ctx context.Context, client *Client) Outcome {
 	}
 	region := extractPrimeTerritory(resp.Body)
 	if region == "" {
-		return ParseFailure(fmt.Errorf("prime video territory is missing"))
+		return ParseFailure(fmt.Errorf("prime video territory is missing: HTTP %d", resp.StatusCode))
 	}
 	for _, blocked := range []string{"cn", "cu", "ir", "kp", "sy"} {
 		if region == blocked {
